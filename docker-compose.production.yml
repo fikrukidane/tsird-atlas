@@ -17,6 +17,7 @@ services:
     build: !reset null
     environment:
       DROUGHT_PUBLIC_RELEASE_ROOT: /data/drought/production-releases
+      DROUGHT_PUBLIC_AUTO_INDICATOR_EVIDENCE: "true"
     volumes:
       - type: bind
         source: /opt/tigrayinsights/apps/tsird/releases/drought

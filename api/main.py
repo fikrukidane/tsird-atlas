@@ -10,6 +10,7 @@ import asyncio
 import re
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -43,6 +44,9 @@ EVIDENCE_DATA_ROOT = Path("/data/drought")
 PUBLIC_DROUGHT_RELEASE_ROOT = Path(
     os.environ.get("DROUGHT_PUBLIC_RELEASE_ROOT", "/data/drought/production-releases")
 )
+PUBLIC_AUTO_INDICATOR_EVIDENCE = os.environ.get(
+    "DROUGHT_PUBLIC_AUTO_INDICATOR_EVIDENCE", "false"
+).lower() in {"1", "true", "yes"}
 PUBLIC_RELEASE_ID_PATTERN = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z(?:-[a-z0-9][a-z0-9-]*)?$"
 )
@@ -627,63 +631,111 @@ HISTORY_METADATA = {
 }
 
 
-def _read_approved_public_drought_release():
-    """Read the one publisher-selected, immutable public release.
-
-    This deliberately supports only a pointer plus an approved manifest under
-    the configured release root.  It never accepts a browser path, release ID
-    or filesystem location, and it cannot expose development artifacts merely
-    because they are present on a shared local mount.
-    """
-    pointer_path = PUBLIC_DROUGHT_RELEASE_ROOT / "current.json"
+def _read_public_release_candidate(pointer_path: Path, root: Path, mode: str):
+    """Read one fixed release pointer; never accepts browser-controlled paths."""
+    pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
+    release_id = pointer.get("release_id")
+    if not isinstance(release_id, str) or not PUBLIC_RELEASE_ID_PATTERN.fullmatch(release_id):
+        raise ValueError("current release ID is invalid")
+    resolved_root = root.resolve()
+    release_dir = (resolved_root / release_id).resolve(strict=True)
+    if release_dir.parent != resolved_root:
+        raise ValueError("current release directory is outside the configured root")
+    manifest = json.loads((release_dir / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != "tsird-drought-production-release/v1":
+        raise ValueError("current release schema is unsupported")
+    if manifest.get("release_id") != release_id:
+        raise ValueError("current release manifest ID does not match pointer")
+    state = manifest.get("release_state")
+    channel = manifest.get("release_channel")
+    if mode == "approved" and state != "approved":
+        raise ValueError("current release is not approved")
+    if mode == "automatic-indicator-evidence" and (
+        state != "auto-validated" or channel != "indicator-evidence"
+    ):
+        raise ValueError("current indicator release is not an auto-validated indicator package")
+    assets = manifest.get("assets")
+    if not isinstance(assets, list):
+        raise ValueError("current release assets are invalid")
+    asset_map = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            raise ValueError("current release asset is invalid")
+        asset_id = asset.get("asset_id")
+        relative_path = asset.get("relative_path")
+        if not isinstance(asset_id, str) or not isinstance(relative_path, str):
+            raise ValueError("current release asset metadata is incomplete")
+        if asset_id in asset_map:
+            raise ValueError("current release has duplicate asset IDs")
+        candidate = (release_dir / relative_path).resolve(strict=True)
+        if candidate.parent != release_dir or not candidate.is_file():
+            raise ValueError("current release asset path is unsafe or missing")
+        asset_map[asset_id] = (asset, candidate)
     try:
-        pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
-        release_id = pointer.get("release_id")
-        if not isinstance(release_id, str) or not PUBLIC_RELEASE_ID_PATTERN.fullmatch(release_id):
-            raise ValueError("current release ID is invalid")
-        root = PUBLIC_DROUGHT_RELEASE_ROOT.resolve()
-        release_dir = (root / release_id).resolve(strict=True)
-        if release_dir.parent != root:
-            raise ValueError("current release directory is outside the configured root")
-        manifest = json.loads((release_dir / "manifest.json").read_text(encoding="utf-8"))
-        if manifest.get("schema_version") != "tsird-drought-production-release/v1":
-            raise ValueError("current release schema is unsupported")
-        if manifest.get("release_id") != release_id or manifest.get("release_state") != "approved":
-            raise ValueError("current release is not approved")
-        assets = manifest.get("assets")
-        if not isinstance(assets, list):
-            raise ValueError("current release assets are invalid")
-        asset_map = {}
-        for asset in assets:
-            if not isinstance(asset, dict):
-                raise ValueError("current release asset is invalid")
-            asset_id = asset.get("asset_id")
-            relative_path = asset.get("relative_path")
-            if not isinstance(asset_id, str) or not isinstance(relative_path, str):
-                raise ValueError("current release asset metadata is incomplete")
-            if asset_id in asset_map:
-                raise ValueError("current release has duplicate asset IDs")
-            candidate = (release_dir / relative_path).resolve(strict=True)
-            if candidate.parent != release_dir or not candidate.is_file():
-                raise ValueError("current release asset path is unsafe or missing")
-            asset_map[asset_id] = (asset, candidate)
-        return pointer, manifest, asset_map
+        activated_at = datetime.fromisoformat(str(pointer.get("activated_at")).replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("current release activation time is invalid")
+    if activated_at.tzinfo is None:
+        activated_at = activated_at.replace(tzinfo=timezone.utc)
+    return {"pointer": pointer, "manifest": manifest, "asset_map": asset_map,
+            "mode": mode, "activated_at": activated_at}
+
+
+def _read_public_drought_release():
+    """Read the freshest valid public evidence release.
+
+    Manual approved releases remain valid. When explicitly enabled by the
+    production overlay, a separately pointed, auto-validated indicator-evidence
+    release may be served as the fresher evidence channel. It is never treated
+    as a forecast, classification, allocation or operational decision product.
+    """
+    candidates = []
+    errors = []
+    try:
+        candidates.append(_read_public_release_candidate(
+            PUBLIC_DROUGHT_RELEASE_ROOT / "current.json", PUBLIC_DROUGHT_RELEASE_ROOT, "approved"
+        ))
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="No approved public drought release is available")
-    except (OSError, ValueError, json.JSONDecodeError):
-        logging.exception("Public drought release read error")
-        raise HTTPException(status_code=503, detail="Approved public drought release is unavailable")
+        pass
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        errors.append(f"approved release: {error}")
+    if PUBLIC_AUTO_INDICATOR_EVIDENCE:
+        indicator_root = PUBLIC_DROUGHT_RELEASE_ROOT / "indicators"
+        try:
+            candidates.append(_read_public_release_candidate(
+                indicator_root / "current.json", indicator_root, "automatic-indicator-evidence"
+            ))
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            errors.append(f"automatic indicator release: {error}")
+    if not candidates:
+        if errors:
+            logging.error("Public drought release candidates unavailable: %s", "; ".join(errors))
+            raise HTTPException(status_code=503, detail="Public drought evidence release is unavailable")
+        raise HTTPException(status_code=404, detail="No public drought evidence release is available")
+    selected = max(candidates, key=lambda item: item["activated_at"])
+    return selected["pointer"], selected["manifest"], selected["asset_map"], selected["mode"]
 
 
 @app.get("/drought/public/release")
 async def public_drought_release():
-    """Return redacted metadata for the selected approved public release only."""
-    pointer, manifest, asset_map = _read_approved_public_drought_release()
+    """Return redacted metadata for the selected public evidence release."""
+    pointer, manifest, asset_map, publication_mode = _read_public_drought_release()
     return {
         "schema_version": "tsird-drought-public-release.v1",
         "release_id": manifest["release_id"],
         "activated_at": pointer.get("activated_at"),
         "previous_release_id": pointer.get("previous_release_id"),
+        "release_state": manifest.get("release_state"),
+        "release_channel": manifest.get("release_channel"),
+        "publication_mode": publication_mode,
+        "review_notice": (
+            "Automatically validated retained indicator evidence; not a forecast, "
+            "drought classification, food-security phase, allocation recommendation, "
+            "or operational decision."
+            if publication_mode == "automatic-indicator-evidence" else None
+        ),
         "public_scope": manifest.get("public_scope"),
         "assets": [
             {
@@ -706,7 +758,7 @@ async def public_drought_release():
 @app.get("/drought/public/release/assets/{asset_id}")
 async def public_drought_release_asset(asset_id: str):
     """Serve an allow-listed JSON/GeoJSON asset from the approved release."""
-    _, _, asset_map = _read_approved_public_drought_release()
+    _, _, asset_map, _ = _read_public_drought_release()
     if asset_id not in asset_map:
         raise HTTPException(status_code=404, detail="Unknown public drought release asset")
     _, path = asset_map[asset_id]
