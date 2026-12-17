@@ -6,9 +6,9 @@ TSIRD source-derived indicator views may publish automatically after their
 technical checks pass. They do not require a named human release approval.
 This applies to final and preliminary rainfall, NDVI, soil water, land-surface
 temperature and WaPOR crop-water-use summaries. The separately approved HLS
-vegetation-moisture view is packageable as `manual-experimental`: the release
-preserves its last validated all-Tabia snapshot but creates no schedule,
-provider retry policy, raw-raster release or operational use.
+vegetation-moisture view is packageable as `scheduled-experimental`: a guarded
+workflow may acquire one fixed completed month and publish only a validated
+all-Tabia snapshot. It still has no raw-raster release or operational use.
 
 The same automatic package carries the six fixed, display-ready native-grid
 TIFF derivatives already used in development. They preserve provider-grid
@@ -61,7 +61,8 @@ allowed because a source may correct a value for the same observation period.
 
 The current contract is intentionally honest about capability: CHIRPS final
 and rapid rainfall are automatic; NDVI, SWI and WaPOR remain
-`manual-until-acquisition`; HLS NDMI remains `manual-experimental`; thermal is
+`manual-until-acquisition`; HLS NDMI is `scheduled-experimental` once its
+guarded workflow is activated; thermal is
 `replacement-required` because the upstream LST product is superseded. Those
 states are visible, rather than being presented as successfully automated feeds.
 

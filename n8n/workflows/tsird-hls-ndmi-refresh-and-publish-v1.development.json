@@ -1,0 +1,23 @@
+{
+  "name": "TSIRD · HLS NDMI refresh and guarded publisher v1 (development)",
+  "nodes": [
+    {"parameters": {}, "id": "hls-refresh-manual-v1", "name": "Manual controlled HLS refresh", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [220, 260]},
+    {"parameters": {"rule": {"interval": [{"field": "cronExpression", "expression": "0 10 * * 6"}]}}, "id": "hls-refresh-schedule-v1", "name": "Saturday 10:00 Addis HLS refresh", "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.2, "position": [220, 420]},
+    {"parameters": {"assignments": {"assignments": [{"id": "hls-refresh-host-v1", "name": "production_host", "value": "replace-with-verified-production-vps-host", "type": "string"}]}, "options": {}}, "id": "hls-refresh-set-host-v1", "name": "Set verified production host before activation", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [500, 340]},
+    {"parameters": {"mode": "runOnceForAllItems", "language": "javaScript", "jsCode": "const host = $input.first().json.production_host;\nif (typeof host !== 'string' || !/^[A-Za-z0-9.-]+$/.test(host)) throw new Error('Set production_host to the verified production VPS host before activation.');\nreturn [{ json: { production_host: host } }];"}, "id": "hls-refresh-validate-host-v1", "name": "Validate fixed production host", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [760, 340]},
+    {"parameters": {"executeOnce": true, "command": "=sh /workflows/tsird-hls-ndmi-refresh-and-publish-v1.sh --host {{ $json.production_host }}"}, "id": "hls-refresh-execute-v1", "name": "Acquire HLS, validate, and publish", "type": "n8n-nodes-base.executeCommand", "typeVersion": 1, "position": [1040, 340]},
+    {"parameters": {"assignments": {"assignments": [{"id": "hls-refresh-receipt-v1", "name": "operator_summary", "value": "HLS monthly acquisition completed only when the fixed 748-Tabia DEV job reached a valid state. The existing public release is preserved on failure; the publisher performs its normal source and checksum gates.", "type": "string"}]}, "options": {}}, "id": "hls-refresh-receipt-v1", "name": "Record HLS publication receipt", "type": "n8n-nodes-base.set", "typeVersion": 3.4, "position": [1320, 340]}
+  ],
+  "connections": {
+    "Manual controlled HLS refresh": {"main": [[{"node": "Set verified production host before activation", "type": "main", "index": 0}]]},
+    "Saturday 10:00 Addis HLS refresh": {"main": [[{"node": "Set verified production host before activation", "type": "main", "index": 0}]]},
+    "Set verified production host before activation": {"main": [[{"node": "Validate fixed production host", "type": "main", "index": 0}]]},
+    "Validate fixed production host": {"main": [[{"node": "Acquire HLS, validate, and publish", "type": "main", "index": 0}]]},
+    "Acquire HLS, validate, and publish": {"main": [[{"node": "Record HLS publication receipt", "type": "main", "index": 0}]]}
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {"executionOrder": "v1", "timezone": "Africa/Addis_Ababa", "saveManualExecutions": true, "saveExecutionProgress": true},
+  "meta": {"templateCredsSetupCompleted": false},
+  "tags": []
+}

@@ -44,6 +44,8 @@ async function bootPublicDroughtWorkspace() {
     preliminaryUrl: '../api/drought/public/dashboard/indicator/rapid',
     ndviUrl: '../api/drought/public/dashboard/indicator/vegetation',
     hlsNdmiUrl: '../api/drought/public/dashboard/indicator/vegetation_moisture',
+    hlsNdmiRunsUrl: '../api/drought/public/dashboard/evidence/vegetation_moisture/runs',
+    hlsNdmiFeaturesBaseUrl: '../api/drought/public/dashboard/evidence/vegetation_moisture/runs',
     swiUrl: '../api/drought/public/dashboard/indicator/soil_water',
     lstUrl: '../api/drought/public/dashboard/indicator/thermal',
     waporUrl: '../api/drought/public/dashboard/indicator/water_use',

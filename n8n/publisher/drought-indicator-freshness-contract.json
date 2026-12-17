@@ -28,7 +28,7 @@
       "label": "Vegetation moisture (HLS NDMI)",
       "expected_after_days": 35,
       "stale_after_days": 65,
-      "automation_state": "manual-experimental"
+      "automation_state": "scheduled-experimental"
     },
     {
       "key": "soil_water",

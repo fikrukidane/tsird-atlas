@@ -46,7 +46,7 @@ const SUMMARY_FIELDS = {
   thermal: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "lst_c_mean", "errorbar_c_mean", "coverage_pct", "quality_status"],
   water_use: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "transpiration_mm", "aeti_mm", "coverage_pct", "quality_status"],
 };
-const HISTORY_SOURCES = ["rapid", "ndvi", "swi", "lst", "wapor"];
+const HISTORY_SOURCES = ["rapid", "ndvi", "vegetation_moisture", "swi", "lst", "wapor"];
 const HISTORY_FIELDS = ["tsird_tabia_id", "value", "baseline_median_mm", "percentile", "comparison_status", "coverage_pct", "quality_status", "reference_median", "reference_deviation_pct", "reference_year_count", "reference_status"];
 const EXPOSURE_MEASURES = ["population", "cropland", "road"];
 const EXPOSURE_PROPERTIES = {
@@ -328,12 +328,19 @@ async function main() {
   for (const measure of EXPOSURE_MEASURES) exposures[measure] = publicExposure(measure, await getJson(`/map/api/drought/development/exposure/${measure}/features`), expectedTabiaIds);
   const histories = {};
   for (const source of HISTORY_SOURCES) {
-    const index = historyIndex(source, await getJson(`/map/api/drought/development/evidence/${source}/runs`));
+    const hls = source === "vegetation_moisture";
+    const index = historyIndex(source, await getJson(hls ? "/map/api/drought/development/hls-ndmi/runs?limit=60" : `/map/api/drought/development/evidence/${source}/runs`));
     if (!index.runs.length) fail(`${source} evidence index is empty`);
     const snapshots = {};
     for (const run of index.runs) {
       const runId = run.run_id; if (typeof runId !== "string" || !safeSuffix(runId)) fail(`${source} run ID is invalid`);
-      snapshots[runId] = historySnapshot(source, run, await getJson(`/map/api/drought/development/evidence/${source}/runs/${encodeURIComponent(runId)}/summary`));
+      const payload = hls
+        ? await getJson(`/map/api/drought/development/hls-ndmi/latest?limit=748&run_id=${encodeURIComponent(runId)}`)
+        : await getJson(`/map/api/drought/development/evidence/${source}/runs/${encodeURIComponent(runId)}/summary`);
+      const normalized = hls
+        ? { rows: (payload.summaries || []).map((row) => ({...row, value: row.ndmi_mean})) }
+        : payload;
+      snapshots[runId] = historySnapshot(source, run, normalized);
     }
     histories[source] = {index, snapshots};
   }

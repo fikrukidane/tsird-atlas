@@ -43,7 +43,7 @@ OBSERVED_FEATURE_PATH = "/map/api/drought/development/observed-rainfall/runs/{ru
 # separate from the current-workspace payloads above: the public History
 # controls need a compact record for every retained source run, not a copy of
 # a raw raster or a development URL.
-HISTORY_SOURCES = ("rapid", "ndvi", "swi", "lst", "wapor")
+HISTORY_SOURCES = ("rapid", "ndvi", "vegetation_moisture", "swi", "lst", "wapor")
 EVIDENCE_RUNS_PATH = "/map/api/drought/development/evidence/{source}/runs"
 EVIDENCE_SUMMARY_PATH = "/map/api/drought/development/evidence/{source}/runs/{run_id}/summary"
 EXPOSURE_MEASURES = ("population", "cropland", "road")
@@ -505,7 +505,11 @@ def main() -> int:
     history_indexes: dict[str, dict[str, Any]] = {}
     history_runs: dict[str, list[dict[str, Any]]] = {}
     for source in HISTORY_SOURCES:
-        index_payload = request_json(args.api_base, EVIDENCE_RUNS_PATH.format(source=source))
+        hls = source == "vegetation_moisture"
+        index_payload = request_json(
+            args.api_base,
+            "/map/api/drought/development/hls-ndmi/runs?limit=60" if hls else EVIDENCE_RUNS_PATH.format(source=source),
+        )
         runs = index_payload.get("runs")
         if not isinstance(runs, list) or not runs:
             print(f"ERROR: {source} evidence index has no retained run", file=sys.stderr)
@@ -523,10 +527,16 @@ def main() -> int:
                 return 2
             asset_id = f"evidence-{source}-run-{safe_asset_suffix(run_id)}"
             history_asset_ids[source][run_id] = asset_id
+            snapshot_payload = request_json(
+                args.api_base,
+                f"/map/api/drought/development/hls-ndmi/latest?limit=748&run_id={run_id}" if hls else EVIDENCE_SUMMARY_PATH.format(source=source, run_id=run_id),
+            )
+            if hls:
+                snapshot_payload = {"rows": [{**row, "value": row.get("ndmi_mean")} for row in snapshot_payload.get("summaries", [])]}
             payloads[f"{asset_id}.json"] = public_history_snapshot(
                 source,
                 run,
-                request_json(args.api_base, EVIDENCE_SUMMARY_PATH.format(source=source, run_id=run_id)),
+                snapshot_payload,
             )
         payloads[f"evidence-{source}-runs.json"] = history_indexes[source]
     replays = payloads["priority-replay-summary.json"].get("replays")

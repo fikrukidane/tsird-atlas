@@ -3,17 +3,17 @@
 services:
   tsird-web:
     build:
-      context: C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/ui/web
+      context: C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/ui/web
       dockerfile: Dockerfile
     image: tsird-atlas-tsird-web:dev-hls-ndmi-full-20261025-5
   tsird-api:
     build:
-      context: C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/api
+      context: C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/api
       dockerfile: Dockerfile
     image: tsird-atlas-tsird-api:dev-hls-ndmi-full-20261025-5
   tsird-drought-runner:
     build:
-      context: C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/etl
+      context: C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/etl
       dockerfile: Dockerfile
     image: tsird-atlas-tsird-drought-runner:dev-hls-ndmi-full-20261025-5
     env_file: !override
@@ -24,9 +24,13 @@ services:
         required: false
   tsird-mapserver:
     volumes:
-      - C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/infra/mapserver/mapfiles:/etc/mapserver
-      - C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/infra/mapserver/mapfiles/ms.config:/etc/mapserver.conf:ro
-      - C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/infra/mapserver/fonts:/fonts:ro
-      - C:/docker/projects/tsird-atlas/.worktrees/vegetation-moisture-pilot/infra/mapserver/symbols:/symbols:ro
+      - C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/infra/mapserver/mapfiles:/etc/mapserver
+      - C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/infra/mapserver/mapfiles/ms.config:/etc/mapserver.conf:ro
+      - C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/infra/mapserver/fonts:/fonts:ro
+      - C:/docker/projects/tsird-atlas/.worktrees/promote-public-hls-ndmi/infra/mapserver/symbols:/symbols:ro
       - C:/docker/projects/tsird-atlas/data:/data:ro
       - tsird-mapserver-tmp:/tmp
+
+volumes:
+  tsird-mapserver-tmp:
+    name: tsird-mapserver-tmp

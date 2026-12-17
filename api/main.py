@@ -710,6 +710,7 @@ WITH latest_run AS (
         min_usable_acquisition_count, tabia_count, processing_version, status, notes
  FROM tsird.drought_hls_ndmi_run
  WHERE run_scope = 'full_development'
+   AND ($1::text IS NULL OR run_id = $1)
  ORDER BY observation_end DESC, created_at DESC LIMIT 1
 )
 SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
@@ -727,6 +728,35 @@ FROM (
  JOIN tigray_tabias_ws t USING (tsird_tabia_id)
  ORDER BY t."TABIA" LIMIT $1
 ) summary
+"""
+
+DROUGHT_DEVELOPMENT_HLS_NDMI_RUNS_SQL = """
+SELECT COALESCE(json_agg(row_to_json(r) ORDER BY r.observation_end DESC, r.created_at DESC), '[]'::json) AS runs
+FROM (
+ SELECT run_id, source_id, run_scope, observation_start, observation_end,
+        native_resolution, source_collections, min_valid_observation_coverage_pct,
+        min_valid_observation_pixels, min_usable_acquisition_count, tabia_count,
+        processing_version, status, notes, created_at
+ FROM tsird.drought_hls_ndmi_run
+ WHERE run_scope = 'full_development'
+ ORDER BY observation_end DESC, created_at DESC
+ LIMIT $1
+) r
+"""
+
+DROUGHT_DEVELOPMENT_HLS_NDMI_FEATURES_SQL = """
+SELECT COALESCE(json_agg(json_build_object(
+  'type', 'Feature', 'geometry', ST_AsGeoJSON(t.geometry)::json,
+  'properties', json_build_object(
+    'tsird_tabia_id', n.tsird_tabia_id, 'tabia_name_en', t."TABIA",
+    'woreda_name_en', t."WEREDA", 'value', n.ndmi_mean,
+    'ndmi_mean', n.ndmi_mean, 'coverage_pct', n.coverage_pct,
+    'quality_status', n.quality_status
+  )
+) ORDER BY t."TABIA"), '[]'::json) AS features
+FROM tsird.drought_tabia_hls_ndmi n
+JOIN tigray_tabias_ws t USING (tsird_tabia_id)
+WHERE n.run_id = $1
 """
 
 DROUGHT_DEVELOPMENT_SWI_SQL = """
@@ -1311,9 +1341,17 @@ async def public_drought_dashboard_overview():
 
 
 @app.get("/drought/public/dashboard/indicator/{indicator}")
-async def public_drought_dashboard_indicator(indicator: str):
+async def public_drought_dashboard_indicator(indicator: str, run_id: str | None = Query(None)):
     if indicator not in {"observed", "rapid", "vegetation", "vegetation_moisture", "soil_water", "thermal", "water_use"}:
         raise HTTPException(status_code=404, detail="Unknown public dashboard indicator")
+    if indicator == "vegetation_moisture" and run_id:
+        snapshot = _public_indicator_release_json(_public_indicator_asset_id("evidence-vegetation_moisture-run", run_id))
+        rows = snapshot.get("rows") if isinstance(snapshot, dict) else None
+        if not isinstance(rows, list):
+            raise HTTPException(status_code=404, detail="Approved public HLS NDMI snapshot is unavailable")
+        raw_run = snapshot.get("run") if isinstance(snapshot.get("run"), dict) else {"run_id": run_id}
+        return {"schema_version": "tsird-public-vegetation_moisture/v1", "environment": "approved_release",
+                "run": _public_dashboard_run(raw_run, indicator), "summaries": rows}
     payload = _public_workspace_indicator(indicator)
     rows = [row for row in payload["summaries"] if isinstance(row, dict)]
     run = _public_dashboard_run(payload["run"], indicator)
@@ -1343,7 +1381,7 @@ async def public_drought_dashboard_observed_features(run_id: str):
 
 @app.get("/drought/public/dashboard/evidence/{indicator}/runs")
 async def public_drought_dashboard_evidence_runs(indicator: str):
-    aliases = {"rainfall": "observed", "rapid": "rapid", "ndvi": "vegetation", "swi": "soil_water", "lst": "thermal", "wapor": "water_use"}
+    aliases = {"rainfall": "observed", "rapid": "rapid", "ndvi": "vegetation", "vegetation_moisture": "vegetation_moisture", "swi": "soil_water", "lst": "thermal", "wapor": "water_use"}
     release_indicator = aliases.get(indicator)
     if not release_indicator:
         raise HTTPException(status_code=404, detail="Unknown public evidence indicator")
@@ -1356,7 +1394,7 @@ async def public_drought_dashboard_evidence_runs(indicator: str):
 async def public_drought_dashboard_evidence_features(indicator: str, run_id: str):
     if indicator == "rainfall":
         return await public_drought_dashboard_observed_features(run_id)
-    if indicator not in {"rapid", "ndvi", "swi", "lst", "wapor"}:
+    if indicator not in {"rapid", "ndvi", "vegetation_moisture", "swi", "lst", "wapor"}:
         raise HTTPException(status_code=404, detail="Unknown public evidence indicator")
     snapshot = _public_indicator_release_json(_public_indicator_asset_id(f"evidence-{indicator}-run", run_id))
     rows = snapshot.get("rows") if isinstance(snapshot, dict) else None
@@ -1376,7 +1414,7 @@ async def public_drought_dashboard_evidence_summary(indicator: str, run_id: str)
     if indicator == "rainfall":
         snapshot = _public_indicator_release_json(_public_indicator_asset_id("observed-rainfall-run", run_id))
         rows = snapshot.get("conditions") if isinstance(snapshot, dict) else None
-    elif indicator in {"rapid", "ndvi", "swi", "lst", "wapor"}:
+    elif indicator in {"rapid", "ndvi", "vegetation_moisture", "swi", "lst", "wapor"}:
         snapshot = _public_indicator_release_json(_public_indicator_asset_id(f"evidence-{indicator}-run", run_id))
         rows = snapshot.get("rows") if isinstance(snapshot, dict) else None
     else:
@@ -2519,13 +2557,30 @@ async def development_sentinel2_ndmi_full(limit: int = Query(748, ge=1, le=748))
             "run": decode(row["run"]), "summaries": decode(row["summaries"])}
 
 
-@app.get("/drought/development/hls-ndmi/latest")
-async def development_hls_ndmi_full(limit: int = Query(748, ge=1, le=748)):
-    """Expose only the latest complete HLS all-Tabia DEV evidence artifact."""
+@app.get("/drought/development/hls-ndmi/runs")
+async def development_hls_ndmi_runs(limit: int = Query(60, ge=1, le=120)):
+    """List retained complete HLS all-Tabia DEV runs for historical review."""
     try:
         conn = await asyncpg.connect(DB_DSN)
         try:
-            row = await conn.fetchrow(DROUGHT_DEVELOPMENT_HLS_NDMI_FULL_SQL, limit)
+            row = await conn.fetchrow(DROUGHT_DEVELOPMENT_HLS_NDMI_RUNS_SQL, limit)
+        finally:
+            await conn.close()
+    except Exception:
+        logging.exception("Development HLS NDMI run-list query error")
+        raise HTTPException(status_code=503, detail="Development HLS NDMI run list unavailable")
+    decode = lambda value: json.loads(value) if isinstance(value, str) else value
+    return {"schema_version": "tsird-drought-hls-ndmi-runs.v1", "environment": "development",
+            "runs": decode(row["runs"] if row else "[]")}
+
+
+@app.get("/drought/development/hls-ndmi/latest")
+async def development_hls_ndmi_full(limit: int = Query(748, ge=1, le=748), run_id: str | None = Query(None)):
+    """Expose one retained complete HLS all-Tabia DEV evidence artifact."""
+    try:
+        conn = await asyncpg.connect(DB_DSN)
+        try:
+            row = await conn.fetchrow(DROUGHT_DEVELOPMENT_HLS_NDMI_FULL_SQL, run_id, limit)
         finally:
             await conn.close()
     except Exception:
@@ -2536,6 +2591,25 @@ async def development_hls_ndmi_full(limit: int = Query(748, ge=1, le=748)):
     decode = lambda value: json.loads(value) if isinstance(value, str) else value
     return {"schema_version": "tsird-drought-hls-ndmi-full.v1", "environment": "development",
             "run": decode(row["run"]), "summaries": decode(row["summaries"])}
+
+
+@app.get("/drought/development/hls-ndmi/runs/{run_id}/features")
+async def development_hls_ndmi_features(run_id: str):
+    """Return one retained HLS run as a read-only Tabia feature collection."""
+    try:
+        conn = await asyncpg.connect(DB_DSN)
+        try:
+            row = await conn.fetchrow(DROUGHT_DEVELOPMENT_HLS_NDMI_FEATURES_SQL, run_id)
+        finally:
+            await conn.close()
+    except Exception:
+        logging.exception("Development HLS NDMI feature query error")
+        raise HTTPException(status_code=503, detail="Development HLS NDMI feature service unavailable")
+    decode = lambda value: json.loads(value) if isinstance(value, str) else value
+    features = decode(row["features"] if row else "[]")
+    if not features:
+        raise HTTPException(status_code=404, detail="No retained HLS NDMI features for this run")
+    return {"type": "FeatureCollection", "schema_version": "tsird-drought-hls-ndmi-features.v1", "features": features}
 
 
 @app.get("/drought/development/swi/latest")

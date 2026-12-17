@@ -141,9 +141,9 @@ baseline before production release.
 The automatic indicator package includes `drought-workspace-latest.json` for
 the six established current views plus the separately identified experimental
 HLS vegetation-moisture (NDMI) view. The HLS view is accepted only from a
-complete 748-Tabia run; it is a value-only, manually refreshed evidence view,
-not a source-refresh schedule, native raster, WMS layer, or operational
-classification. It carries a visible experimental HLS NDMI disclaimer and the
+complete 748-Tabia run; it is a value-only, guarded scheduled evidence view,
+not a native raster or operational classification. It carries a visible
+experimental HLS NDMI disclaimer and the
 same decision boundary: “for review only. Not for operational, public-safety,
 food-security, allocation, or response decisions.” The package also includes
 compact retained-run assets for historical rainfall, rapid rainfall, NDVI, SWI,

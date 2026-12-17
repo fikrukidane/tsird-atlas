@@ -20,6 +20,8 @@ class DroughtDashboard {
     this.lstUrl = options.lstUrl || 'api/drought/development/lst/latest?limit=748';
     this.waporUrl = options.waporUrl || 'api/drought/development/wapor/latest?limit=748';
     this.hlsNdmiUrl = options.hlsNdmiUrl || 'api/drought/development/hls-ndmi/latest?limit=748';
+    this.hlsNdmiRunsUrl = options.hlsNdmiRunsUrl || 'api/drought/development/hls-ndmi/runs?limit=60';
+    this.hlsNdmiFeaturesBaseUrl = options.hlsNdmiFeaturesBaseUrl || 'api/drought/development/hls-ndmi/runs';
     // DroughtDashboard is also mounted under /map/drought/, so its fallback
     // must resolve through the parent /map/api/ route even if an older caller
     // has not yet supplied the explicit workspace URL.
@@ -53,6 +55,8 @@ class DroughtDashboard {
     this.lstArtifact = null;
     this.waporArtifact = null;
     this.hlsNdmiArtifact = null;
+    this.hlsNdmiRuns = [];
+    this.hlsNdmiSnapshot = 'latest';
     this.hlsNdmiLayer = null;
     this.outlookArtifact = null;
     this.outlookRuns = [];
@@ -148,7 +152,7 @@ class DroughtDashboard {
       await Promise.all([
         this._loadObservedArtifact(), this._loadObservedRuns(), this._loadPreliminaryArtifact(),
         this._loadNdviArtifact(), this._loadSwiArtifact(), this._loadLstArtifact(),
-        this._loadWaporArtifact(), this._loadHlsNdmiArtifact(), this._loadOutlookArtifact(), this._loadPriorityFoundation(),
+        this._loadWaporArtifact(), this._loadHlsNdmiRuns(), this._loadHlsNdmiArtifact(), this._loadOutlookArtifact(), this._loadPriorityFoundation(),
         this._loadFewsNetContext(), this._loadHistoryRuns(), this._loadPublicGeometry()
       ]);
       this._createBoundaryLayer();
@@ -201,6 +205,7 @@ class DroughtDashboard {
 
   _publicUrlMonth() {
     if (this.mode === 'observed') return this.observedSnapshotId || 'latest';
+    if (this.mode === 'moisture') return this.hlsNdmiSnapshot || 'latest';
     if (['vegetation', 'soilWater', 'thermal', 'waterUse'].includes(this.mode)) {
       return this.indicatorSnapshots[this.mode] || 'latest';
     }
@@ -248,6 +253,12 @@ class DroughtDashboard {
           this.publicUrlState.month && this.publicUrlState.month !== 'latest' &&
           this._indicatorRuns(this.mode).some(run => run && run.run_id === this.publicUrlState.month)) {
         this.indicatorSnapshots[this.mode] = this.publicUrlState.month;
+        this._renderMode();
+      }
+      if (this.mode === 'moisture' && this.publicUrlState.month && this.publicUrlState.month !== 'latest' &&
+          this.hlsNdmiRuns.some(run => run && run.run_id === this.publicUrlState.month)) {
+        this.hlsNdmiSnapshot = this.publicUrlState.month;
+        await this._loadHlsNdmiArtifact(this.hlsNdmiSnapshot);
         this._renderMode();
       }
     }
@@ -364,9 +375,23 @@ class DroughtDashboard {
     }
   }
 
-  async _loadHlsNdmiArtifact() {
+  async _loadHlsNdmiRuns() {
     try {
-      const response = await fetch(this.hlsNdmiUrl, { cache: 'no-store' });
+      const response = await fetch(this.hlsNdmiRunsUrl, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !Array.isArray(payload.runs)) throw new Error('invalid HLS NDMI run list');
+      this.hlsNdmiRuns = payload.runs;
+    } catch (error) {
+      console.info('[DroughtDashboard] HLS NDMI history unavailable:', error);
+      this.hlsNdmiRuns = [];
+    }
+  }
+
+  async _loadHlsNdmiArtifact(runId = 'latest') {
+    try {
+      const separator = this.hlsNdmiUrl.includes('?') ? '&' : '?';
+      const query = runId === 'latest' ? '' : `${separator}run_id=${encodeURIComponent(runId)}`;
+      const response = await fetch(`${this.hlsNdmiUrl}${query}`, { cache: 'no-store' });
       const artifact = await response.json();
       if (!response.ok || !artifact.run || !Array.isArray(artifact.summaries)) throw new Error('invalid HLS NDMI artifact');
       this.hlsNdmiArtifact = artifact;
@@ -526,7 +551,7 @@ class DroughtDashboard {
         soilWater: () => this._loadPublicOnce('soilWater', () => Promise.all([this._loadSwiArtifact(), this._loadHistoryRuns(['swi'])])),
         thermal: () => this._loadPublicOnce('thermal', () => Promise.all([this._loadLstArtifact(), this._loadHistoryRuns(['lst'])])),
         waterUse: () => this._loadPublicOnce('waterUse', () => Promise.all([this._loadWaporArtifact(), this._loadHistoryRuns(['wapor'])])),
-        moisture: () => this._loadPublicOnce('moisture', () => this._loadHlsNdmiArtifact()),
+        moisture: () => this._loadPublicOnce('moisture', () => Promise.all([this._loadHlsNdmiRuns(), this._loadHlsNdmiArtifact()])),
         history: () => this._loadPublicOnce('history', () => Promise.all([this._loadObservedRuns(), this._loadHistoryRuns()])),
         outlook: () => this._loadPublicOnce('outlook', () => this._loadOutlookArtifact()),
       };
@@ -802,15 +827,21 @@ class DroughtDashboard {
     }
     if (this.mode === 'vegetation') { this._renderIndicatorMode('Vegetation condition can be shown as the retained Copernicus native raster or a Tabia zonal mean. It is not a drought or food-security classification.', () => this._renderNdviArtifact()); return; }
     if (this.mode === 'moisture') {
+      const historical = this.hlsNdmiSnapshot !== 'latest';
       const hasFullMap = this.hlsNdmiArtifact && !this.hlsNdmiArtifact.unavailable &&
         this.hlsNdmiArtifact.run && (this.publicMode || this.hlsNdmiArtifact.run.run_scope === 'full_development');
-      this._setEvidenceLayer(hasFullMap ? (this.publicMode ? 'public_hls_ndmi' : 'tigray_drought_hls_ndmi_dev') : null);
+      this._setEvidenceLayer(hasFullMap && !historical ? (this.publicMode ? 'public_hls_ndmi' : 'tigray_drought_hls_ndmi_dev') : null);
       this._ensureContextLayersVisible('tabia');
       this.notice.textContent = hasFullMap
-        ? 'Experimental vegetation moisture map: cloud- and shadow-masked NASA HLS monthly Tabia evidence. For review only; not a drought class, forecast, or decision product.'
+        ? `Experimental vegetation moisture map: cloud- and shadow-masked NASA HLS monthly Tabia evidence${historical ? ` for ${String(this.hlsNdmiArtifact.run.observation_start).slice(0, 10)}` : ''}. For review only; not a drought class, forecast, or decision product.`
         : 'Vegetation moisture is an experimental monthly HLS surface-condition product. It does not draw a regional raster or classification until a complete all-Tabia artifact validates.';
       this._renderVegetationMoisturePilot();
-      this._renderVegetationMoistureLegend();
+      this._renderHlsSnapshotControl();
+      if (historical) this._showHlsHistoricalMap(this.hlsNdmiArtifact.run);
+      else if (this.historyComparisonLayer) { this.historyComparisonLayer.setVisible(false); this.historyComparisonLayer.getSource().clear(); }
+      // Use the same ten-item swatch-list renderer as the other indicators.
+      // HLS remains Tabia-average evidence only; it has no native-raster view.
+      this._renderLegend();
       return;
     }
     if (this.mode === 'soilWater') { this._renderIndicatorMode('Soil water can be shown as the coarse Copernicus native grid or a Tabia zonal mean. It is context, not a Tabia-scale observation, drought class, or food-security prediction.', () => this._renderSwiArtifact()); return; }
@@ -1214,8 +1245,41 @@ class DroughtDashboard {
     const artifact = this.hlsNdmiArtifact;
     const full = artifact && !artifact.unavailable && artifact.run && (this.publicMode || artifact.run.run_scope === 'full_development');
     this.legend.innerHTML = full
-      ? `<div class="drought-legend-heading"><strong>HLS monthly NDMI · ${this.publicMode ? 'experimental public evidence' : 'DEV'}</strong><span>Tabia mean, masked evidence</span></div><div class="drought-legend-scale"><span style="background:#92302b"></span><span style="background:#cb5b4f"></span><span style="background:#e89f92"></span><span style="background:#e5e5e5"></span><span style="background:#b1cfa0"></span><span style="background:#6dab75"></span><span style="background:#2a7652"></span></div><div class="drought-legend-labels"><span>lower NDMI</span><span>higher NDMI</span></div><p>Amber = limited coverage; grey = insufficient coverage. These are observed index values only, not moisture-stress, drought, food-security, allocation, response, or priority classes.</p>`
+      ? `<div class="drought-legend-heading"><strong>HLS monthly NDMI · ${this.publicMode ? 'experimental public evidence' : 'DEV'}</strong><span>Tabia average, masked evidence</span></div><div class="drought-legend-scale">${['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'].map(color => `<span style="background:${color}"></span>`).join('')}</div><div class="drought-legend-labels"><span>below −0.30</span><span>at least 0.50</span></div><p>Ten fixed NDMI value bands are used for the Tabia average. Amber = limited coverage; grey = insufficient evidence. These are observed index values only, not moisture-stress, drought, food-security, allocation, response, or priority classes.</p>`
       : `<div class="drought-legend-heading"><strong>Experimental pilot status</strong><span>no regional map displayed</span></div><p>When an approved DEV artifact exists, the legend will describe observed index values and valid coverage. It will not use universal moisture-stress thresholds.</p>`;
+  }
+
+  _renderHlsSnapshotControl() {
+    if (!this.content || this.hlsNdmiRuns.length < 2) return;
+    const selected = this.hlsNdmiSnapshot || 'latest';
+    const dates = this.hlsNdmiRuns.map(run => `<option value="${run.run_id}" ${selected === run.run_id ? 'selected' : ''}>Historical evidence: ${String(run.observation_start).slice(0, 10)}${run.status === 'degraded' ? ' · degraded' : ''}</option>`).join('');
+    const control = document.createElement('div');
+    control.className = 'drought-history-controls';
+    control.innerHTML = `<label>Evidence month <select data-hls-snapshot><option value="latest" ${selected === 'latest' ? 'selected' : ''}>Latest retained evidence</option>${dates}</select></label><small>${this.hlsNdmiRuns.length} retained HLS monthly observations are available. Historical selections show the retained Tabia average; no native raster is implied.</small>`;
+    control.querySelector('[data-hls-snapshot]').addEventListener('change', async event => {
+      this.hlsNdmiSnapshot = event.target.value;
+      await this._loadHlsNdmiArtifact(this.hlsNdmiSnapshot);
+      this._renderMode();
+    });
+    this.content.prepend(control);
+  }
+
+  async _showHlsHistoricalMap(run) {
+    const layer = this.historyComparisonLayer;
+    if (!layer || !run || !run.run_id) return;
+    const token = ++this.historyMapToken;
+    try {
+      const response = await fetch(`${this.hlsNdmiFeaturesBaseUrl}/${encodeURIComponent(run.run_id)}/features`, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !Array.isArray(payload.features)) throw new Error(`HLS snapshot returned ${response.status}`);
+      if (token !== this.historyMapToken || this.mode !== 'moisture' || this.hlsNdmiSnapshot === 'latest') return;
+      const features = new ol.format.GeoJSON().readFeatures(payload, { dataProjection: 'EPSG:4326', featureProjection: this.map.getView().getProjection() });
+      features.forEach(feature => feature.set('droughtIndicator', 'moisture'));
+      layer.getSource().clear(); layer.getSource().addFeatures(features); layer.setVisible(true);
+    } catch (error) {
+      console.error('[DroughtDashboard] historical HLS map unavailable:', error);
+      if (token === this.historyMapToken) { layer.setVisible(false); layer.getSource().clear(); }
+    }
   }
 
   _indicatorLabel(kind) {
@@ -1695,17 +1759,11 @@ class DroughtDashboard {
     const fineNdviColors = ['#a50026', '#d73027', '#f46d43', '#fdae61', '#fee08b', '#d9ef8b', '#a6d96a', '#66bd63', '#1a9850', '#006837'];
     const fineSwiColors = ['#b2182b', '#d6604d', '#f4a582', '#fddbc7', '#f7f7f7', '#d1e5f0', '#92c5de', '#4393c3', '#2166ac', '#053061'];
     const fineLstColors = ['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#fee08b', '#fdae61', '#f46d43', '#d6302b', '#a50026'];
-    // Eight evenly spaced, lightness-ordered colours distinguish the public
-    // Tabia evidence classes for visitors with common red--green deficiencies.
-    // Native rasters retain their source-faithful ten-class ramps.
-    const publicEvidenceColors = ['#440154', '#472d7b', '#3b528b', '#2c728e', '#21918c', '#27ad81', '#5ec962', '#fde725'];
-    const publicEvidenceBands = {
-      vegetation: fineBands('NDVI', [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75], publicEvidenceColors, '', 'Tabia-average value'),
-      moisture: fineBands('NDMI', [-0.20, -0.10, 0, 0.10, 0.20, 0.30, 0.40], publicEvidenceColors, '', 'experimental Tabia-average value'),
-      soilWater: fineBands('SWI-040', [15, 25, 35, 45, 55, 65, 75], publicEvidenceColors, '%', 'Tabia-average value'),
-      thermal: fineBands('LST', [15, 20, 25, 30, 35, 40, 45], publicEvidenceColors, ' °C', 'Tabia-average value'),
-      waterUse: fineBands('T', [0.5, 1, 1.5, 2, 2.5, 3, 3.5], publicEvidenceColors, ' mm/day', 'Tabia-average magnitude')
-    };
+    // Native rasters and their Tabia summaries use the same ten fixed
+    // source-value classes. HLS NDMI has no native raster counterpart yet,
+    // so it uses its own ten fixed NDMI classes rather than borrowing NDVI
+    // thresholds or implying that the indicators are directly comparable.
+    const hlsNdmiColors = ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'];
     const fineSeasonalRainfallBands = fineBands('', [50, 100, 150, 200, 250, 300, 350, 400, 450], fineRainColors, ' mm', 'native seasonal total');
     const fineRapidRainfallBands = fineBands('', [50, 100, 150, 200, 250, 300, 350, 400, 450], fineRainColors, ' mm', 'native preliminary total');
     const fineNdviBands = fineBands('NDVI', [0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90], fineNdviColors, '', 'native grid value');
@@ -1757,28 +1815,28 @@ class DroughtDashboard {
       },
       vegetation: {
         title: 'Map legend · vegetation condition',
-        note: this.spatialViews.vegetation === 'raw' ? 'Ten fixed NDVI bands preserve the retained 300 m grid. They indicate greenness values, not drought severity or priority.' : this.publicMode ? 'Copernicus NDVI v3 Tabia mean. Eight colour-vision-safe value bands support the released display; this is not a drought-severity or priority scale.' : 'Copernicus NDVI v3 mean, zonally summarized from the retained 300 m raster. It uses the same ten fixed NDVI bands and colours as the native grid.',
-        items: this.publicMode && this.spatialViews.vegetation !== 'raw' ? publicEvidenceBands.vegetation : fineNdviBands
+        note: 'Copernicus NDVI v3 observed value. The native raster and Tabia average use the same ten fixed NDVI bands and colours; they indicate greenness values, not drought severity or priority.',
+        items: fineNdviBands
       },
       moisture: {
         title: 'Map legend · experimental vegetation moisture',
         note: 'HLS monthly NDMI Tabia mean from cloud- and shadow-masked observations. Limited coverage is amber and insufficient evidence is hatched. The value is not a moisture-stress, drought, food-security, allocation, or response class.',
-        items: publicEvidenceBands.moisture
+        items: fineBands('NDMI', [-0.30, -0.20, -0.10, 0, 0.10, 0.20, 0.30, 0.40, 0.50], hlsNdmiColors, '', 'experimental Tabia-average value')
       },
       soilWater: {
         title: 'Map legend · soil-water context',
-        note: this.spatialViews.soilWater === 'raw' ? 'Ten fixed SWI-040 bands preserve the roughly 12.5 km grid. They indicate index values, not drought priority.' : this.publicMode ? 'Copernicus SWI-040 Tabia mean. Eight colour-vision-safe value bands support the released display; the source remains coarse context.' : 'Copernicus SWI-040 mean, zonally summarized from a roughly 12.5 km grid. It uses the same ten SWI-040 bands and colours as the native grid, but remains coarse context.',
-        items: this.publicMode && this.spatialViews.soilWater !== 'raw' ? publicEvidenceBands.soilWater : fineSwiBands
+        note: 'Copernicus SWI-040 observed value. The native raster and Tabia average use the same ten fixed SWI-040 bands and colours; the source remains coarse context and does not create Tabia-scale precision.',
+        items: fineSwiBands
       },
       thermal: {
         title: 'Map legend · thermal context',
-        note: this.spatialViews.thermal === 'raw' ? 'Ten fixed land-surface-temperature bands preserve the approximately 5 km grid. They are not air temperature or a drought-priority scale.' : this.publicMode ? 'Copernicus land-surface-temperature Tabia mean. Eight colour-vision-safe value bands support the released display; it is not air temperature or a drought class.' : 'Copernicus land-surface-temperature mean, summarized from an approximately 5 km raster. It uses the same ten temperature bands and colours as the native grid; it is not air temperature or a drought class.',
-        items: this.publicMode && this.spatialViews.thermal !== 'raw' ? publicEvidenceBands.thermal : fineLstBands
+        note: 'Copernicus land-surface-temperature observed value. The native raster and Tabia average use the same ten fixed temperature bands and colours; this is not air temperature or a drought class.',
+        items: fineLstBands
       },
       waterUse: {
         title: 'Map legend · agricultural water use',
-        note: this.spatialViews.waterUse === 'raw' ? 'FAO WaPOR v3 Level 2 dekadal transpiration, retained at its approximately 100 m native grid. The composite is expressed as a daily mean (mm/day). Ten fixed magnitude bands do not represent crop yield, drought severity, food insecurity, or priority.' : this.publicMode ? 'FAO WaPOR v3 Tabia transpiration mean. Eight colour-vision-safe magnitude bands support the released display; AETI remains supporting detail.' : 'FAO WaPOR v3 Level 2 dekadal transpiration daily mean, summarized per Tabia from the approximately 100 m retained raster. It uses the same ten fixed mm/day bands as the native grid. AETI is available as supporting detail and includes evaporation/interception.',
-        items: this.publicMode && this.spatialViews.waterUse !== 'raw' ? publicEvidenceBands.waterUse : fineBands('T', [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5], fineRainColors, ' mm/day', 'vegetation water-use magnitude')
+        note: 'FAO WaPOR v3 Level 2 dekadal transpiration daily mean. The native raster and Tabia average use the same ten fixed mm/day magnitude bands; AETI remains supporting detail. These values do not represent crop yield, drought severity, food insecurity, or priority.',
+        items: fineBands('T', [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5], fineRainColors, ' mm/day', 'vegetation water-use magnitude')
       },
       history: {
         title: this.historyCompareSnapshot !== 'off' ? 'Map legend · measured change between snapshots' : 'Map legend · history map context',
@@ -1976,6 +2034,7 @@ class DroughtDashboard {
         rainfall: [[50, '#fff7bc'], [100, '#fee391'], [150, '#fec44f'], [200, '#fe9929'], [250, '#ec7014'], [300, '#cc4c02'], [350, '#993404'], [400, '#662506'], [450, '#471908'], [Infinity, '#2d1208']],
         rapid: [[50, '#fff7bc'], [100, '#fee391'], [150, '#fec44f'], [200, '#fe9929'], [250, '#ec7014'], [300, '#cc4c02'], [350, '#993404'], [400, '#662506'], [450, '#471908'], [Infinity, '#2d1208']],
         ndvi: [[0.1, '#a50026'], [0.2, '#d73027'], [0.3, '#f46d43'], [0.4, '#fdae61'], [0.5, '#fee08b'], [0.6, '#d9ef8b'], [0.7, '#a6d96a'], [0.8, '#66bd63'], [0.9, '#1a9850'], [Infinity, '#006837']],
+        moisture: [[-0.30, '#440154'], [-0.20, '#482878'], [-0.10, '#3e4989'], [0, '#31688e'], [0.10, '#26828e'], [0.20, '#1f9e89'], [0.30, '#35b779'], [0.40, '#6ece58'], [0.50, '#b5de2b'], [Infinity, '#fde725']],
         swi: [[10, '#b2182b'], [20, '#d6604d'], [30, '#f4a582'], [40, '#fddbc7'], [50, '#f7f7f7'], [60, '#d1e5f0'], [70, '#92c5de'], [80, '#4393c3'], [90, '#2166ac'], [Infinity, '#053061']],
         lst: [[15, '#053061'], [20, '#2166ac'], [25, '#4393c3'], [30, '#92c5de'], [35, '#d1e5f0'], [40, '#fee08b'], [45, '#fdae61'], [50, '#f46d43'], [55, '#d6302b'], [Infinity, '#a50026']],
         wapor: [[0.5, '#ffffe5'], [1, '#fff7bc'], [1.5, '#fee391'], [2, '#fec44f'], [2.5, '#fe9929'], [3, '#ec7014'], [3.5, '#cc4c02'], [4, '#993404'], [5, '#662506'], [Infinity, '#3f1b00']]
@@ -2504,17 +2563,33 @@ class DroughtDashboard {
   _publicEvidenceColour(value, quality) {
     if (quality !== 'ok' || !Number.isFinite(value)) return '#94a3b8';
     if (this.mode === 'observed' || this.mode === 'rapid') return this._historicalRainfallColour(value, quality);
-    // These ramps avoid the red--green distinction that disappears for many
-    // visitors. Value labels in the legend remain the primary encoding.
-    const colours = ['#440154', '#472d7b', '#3b528b', '#2c728e', '#21918c', '#27ad81', '#5ec962', '#fde725'];
-    const thresholds = {
-      vegetation: [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75],
-      moisture: [-0.20, -0.10, 0, 0.10, 0.20, 0.30, 0.40],
-      soilWater: [15, 25, 35, 45, 55, 65, 75],
-      thermal: [15, 20, 25, 30, 35, 40, 45],
-      waterUse: [0.5, 1, 1.5, 2, 2.5, 3, 3.5]
+    // Keep public Tabia fills exactly aligned with the native-raster ramp for
+    // the same indicator. HLS NDMI has no native raster counterpart, so its
+    // own fixed ten-class ramp is used.
+    const ramps = {
+      vegetation: {
+        colours: ['#a50026', '#d73027', '#f46d43', '#fdae61', '#fee08b', '#d9ef8b', '#a6d96a', '#66bd63', '#1a9850', '#006837'],
+        thresholds: [0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90]
+      },
+      moisture: {
+        colours: ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'],
+        thresholds: [-0.30, -0.20, -0.10, 0, 0.10, 0.20, 0.30, 0.40, 0.50]
+      },
+      soilWater: {
+        colours: ['#b2182b', '#d6604d', '#f4a582', '#fddbc7', '#f7f7f7', '#d1e5f0', '#92c5de', '#4393c3', '#2166ac', '#053061'],
+        thresholds: [10, 20, 30, 40, 50, 60, 70, 80, 90]
+      },
+      thermal: {
+        colours: ['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#fee08b', '#fdae61', '#f46d43', '#d6302b', '#a50026'],
+        thresholds: [15, 20, 25, 30, 35, 40, 45, 50, 55]
+      },
+      waterUse: {
+        colours: ['#ffffe5', '#fff7bc', '#fee391', '#fec44f', '#fe9929', '#ec7014', '#cc4c02', '#993404', '#662506', '#3f1b00'],
+        thresholds: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5]
+      }
     }[this.mode];
-    if (!thresholds) return '#94a3b8';
+    if (!ramps) return '#94a3b8';
+    const { colours, thresholds } = ramps;
     const index = thresholds.findIndex(threshold => value < threshold);
     return colours[index === -1 ? colours.length - 1 : index];
   }

@@ -163,13 +163,16 @@ LAYER
   TEMPLATE "dummy.html"
   CLASS NAME "Insufficient monthly observation coverage" EXPRESSION ("[quality_status]" = "insufficient_observation_coverage") STYLE COLOR 191 196 204 OPACITY 35 OUTLINECOLOR 107 114 128 WIDTH 0.5 END END
   CLASS NAME "Limited monthly observation coverage" EXPRESSION ("[quality_status]" = "limited_observation_coverage") STYLE COLOR 238 203 112 OPACITY 45 OUTLINECOLOR 166 128 45 WIDTH 0.5 END END
-  CLASS NAME "NDMI below -0.20" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] < -0.20)) STYLE COLOR 146 48 43 OUTLINECOLOR 110 40 55 WIDTH 0.4 END END
-  CLASS NAME "NDMI -0.20 to -0.10" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= -0.20) AND ([ndmi_mean] < -0.10)) STYLE COLOR 203 91 79 OUTLINECOLOR 145 65 55 WIDTH 0.4 END END
-  CLASS NAME "NDMI -0.10 to 0.00" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= -0.10) AND ([ndmi_mean] < 0.00)) STYLE COLOR 232 159 146 OUTLINECOLOR 175 105 85 WIDTH 0.4 END END
-  CLASS NAME "NDMI 0.00 to 0.10" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.00) AND ([ndmi_mean] < 0.10)) STYLE COLOR 229 229 229 OUTLINECOLOR 160 160 160 WIDTH 0.4 END END
-  CLASS NAME "NDMI 0.10 to 0.20" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.10) AND ([ndmi_mean] < 0.20)) STYLE COLOR 177 207 160 OUTLINECOLOR 105 145 95 WIDTH 0.4 END END
-  CLASS NAME "NDMI 0.20 to 0.30" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.20) AND ([ndmi_mean] < 0.30)) STYLE COLOR 109 171 117 OUTLINECOLOR 65 120 75 WIDTH 0.4 END END
-  CLASS NAME "NDMI at least 0.30" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.30)) STYLE COLOR 42 118 82 OUTLINECOLOR 30 80 55 WIDTH 0.4 END END
+  CLASS NAME "NDMI below -0.30" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] < -0.30)) STYLE COLOR 68 1 84 OUTLINECOLOR 45 1 60 WIDTH 0.4 END END
+  CLASS NAME "NDMI -0.30 to -0.20" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= -0.30) AND ([ndmi_mean] < -0.20)) STYLE COLOR 72 40 120 OUTLINECOLOR 48 26 80 WIDTH 0.4 END END
+  CLASS NAME "NDMI -0.20 to -0.10" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= -0.20) AND ([ndmi_mean] < -0.10)) STYLE COLOR 62 73 137 OUTLINECOLOR 41 48 91 WIDTH 0.4 END END
+  CLASS NAME "NDMI -0.10 to 0.00" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= -0.10) AND ([ndmi_mean] < 0.00)) STYLE COLOR 49 104 142 OUTLINECOLOR 33 69 94 WIDTH 0.4 END END
+  CLASS NAME "NDMI 0.00 to 0.10" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.00) AND ([ndmi_mean] < 0.10)) STYLE COLOR 38 130 142 OUTLINECOLOR 25 86 94 WIDTH 0.4 END END
+  CLASS NAME "NDMI 0.10 to 0.20" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.10) AND ([ndmi_mean] < 0.20)) STYLE COLOR 31 158 137 OUTLINECOLOR 21 105 91 WIDTH 0.4 END END
+  CLASS NAME "NDMI 0.20 to 0.30" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.20) AND ([ndmi_mean] < 0.30)) STYLE COLOR 53 183 121 OUTLINECOLOR 35 121 80 WIDTH 0.4 END END
+  CLASS NAME "NDMI 0.30 to 0.40" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.30) AND ([ndmi_mean] < 0.40)) STYLE COLOR 110 222 88 OUTLINECOLOR 73 147 58 WIDTH 0.4 END END
+  CLASS NAME "NDMI 0.40 to 0.50" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.40) AND ([ndmi_mean] < 0.50)) STYLE COLOR 181 222 43 OUTLINECOLOR 120 147 28 WIDTH 0.4 END END
+  CLASS NAME "NDMI at least 0.50" EXPRESSION (("[quality_status]" = "ok") AND ([ndmi_mean] >= 0.50)) STYLE COLOR 253 231 37 OUTLINECOLOR 168 153 24 WIDTH 0.4 END END
 END
 
 LAYER
