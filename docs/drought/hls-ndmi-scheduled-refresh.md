@@ -22,12 +22,14 @@ or decision product. HLS remains experimental retained evidence.
 
 ## n8n installation
 
-Copy the wrapper and workflow into the n8n workflow mount using the same
+Copy the wrapper, its fixed Node runner client, and workflow into the n8n workflow mount using the same
 protected deployment procedure used for the existing publisher:
 
 ```powershell
 Copy-Item C:\docker\projects\tsird-atlas\n8n\publisher\tsird-hls-ndmi-refresh-and-publish-v1.sh `
   C:\docker\projects\n8n-platform\workflows\tsird-hls-ndmi-refresh-and-publish-v1.sh -Force
+Copy-Item C:\docker\projects\tsird-atlas\n8n\publisher\tsird-hls-ndmi-runner-client-v1.js `
+  C:\docker\projects\n8n-platform\workflows\tsird-hls-ndmi-runner-client-v1.js -Force
 ```
 
 Import the JSON workflow into n8n, leave it inactive until the manual run is
