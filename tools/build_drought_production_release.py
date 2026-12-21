@@ -203,7 +203,12 @@ HISTORY_ROW_FIELDS = (
     "tsird_tabia_id", "value", "baseline_median_mm", "percentile",
     "comparison_status", "coverage_pct", "quality_status",
     "reference_median", "reference_deviation_pct", "reference_year_count",
-    "reference_status",
+    "reference_status", "tabia_name_en", "woreda_name_en",
+    # HLS history uses the generic value field for shared history routes, but
+    # the dashboard's vegetation-moisture view also needs its indicator-native
+    # field.  Retain both so historical HLS snapshots render the same way as
+    # the current workspace and still work with the generic feature route.
+    "ndmi_mean", "ndmi_median",
 )
 
 
@@ -254,7 +259,8 @@ def public_history_run_index(source: str, payload: dict[str, Any]) -> dict[str, 
         raise RuntimeError(f"{source} evidence index has no run list")
     allowed = (
         "run_id", "evidence_kind", "observation_start", "observation_end",
-        "native_resolution", "status", "quality_summary",
+        "native_resolution", "status", "quality_summary", "run_scope",
+        "tabia_count", "min_valid_observation_coverage_pct",
     )
     return {
         "schema_version": "tsird-public-evidence-runs/v1",
@@ -274,14 +280,28 @@ def public_history_snapshot(source: str, run: dict[str, Any], payload: dict[str,
         "indicator": source,
         "run": {
             key: run.get(key) for key in (
-                "run_id", "observation_start", "observation_end", "native_resolution", "status"
+                "run_id", "observation_start", "observation_end", "native_resolution", "status",
+                "run_scope", "tabia_count", "source_collections",
+                "min_valid_observation_coverage_pct", "processing_version",
             ) if run.get(key) is not None
         },
-        "rows": [
-            {key: row.get(key) for key in HISTORY_ROW_FIELDS if key in row}
-            for row in rows if isinstance(row, dict)
-        ],
+        "rows": [_public_history_row(source, row) for row in rows if isinstance(row, dict)],
     }
+
+
+def _public_history_row(source: str, row: dict[str, Any]) -> dict[str, Any]:
+    """Keep generic history fields plus the names/native value HLS needs.
+
+    HLS snapshots are consumed by two routes: the shared historical feature
+    route uses ``value``, while the vegetation-moisture dashboard renders the
+    indicator-native ``ndmi_mean`` and Tabia labels.  Older packaging retained
+    only the generic field, which made historical HLS rows appear unnamed and
+    unavailable even though the retained IDs and values were present.
+    """
+    public_row = {key: row.get(key) for key in HISTORY_ROW_FIELDS if key in row}
+    if source == "vegetation_moisture" and "ndmi_mean" not in public_row and "value" in public_row:
+        public_row["ndmi_mean"] = public_row["value"]
+    return public_row
 
 
 def public_tabia_geometry(payload: dict[str, Any]) -> dict[str, Any]:
