@@ -1583,7 +1583,8 @@ class DroughtDashboard {
       if (tabiaId) {
         const selection = {
           type: 'tabia', id: tabiaId,
-          name_en: feature.get('tabia_name_en'), parent_name_en: feature.get('woreda_name_en')
+          name_en: feature.get('tabia_name_en'), parent_name_en: feature.get('woreda_name_en'),
+          zone_name_en: feature.get('zone_name_en')
         };
         // Route every public-map click through the shared selection handler.
         // The HLS map has a dedicated retained-statistic card, while the
@@ -2097,7 +2098,8 @@ class DroughtDashboard {
         this._showPublicEvidenceSelection({
           ...value,
           tabia_name_en: value.tabia_name_en || selection.name_en,
-          woreda_name_en: value.woreda_name_en || selection.parent_name_en
+          woreda_name_en: value.woreda_name_en || selection.parent_name_en,
+          zone_name_en: value.zone_name_en || selection.zone_name_en
         });
       } else {
         const target = this.content && this.content.querySelector('[data-public-evidence-selection], [data-indicator-selection]');
@@ -2138,7 +2140,8 @@ class DroughtDashboard {
       if (!properties.tsird_tabia_id) return;
       const selection = {
         type: 'tabia', id: properties.tsird_tabia_id,
-        name_en: properties.TABIA || 'Selected Tabia', parent_name_en: properties.WEREDA || ''
+        name_en: properties.TABIA || 'Selected Tabia', parent_name_en: properties.WEREDA || '',
+        zone_name_en: properties.ZONES || properties.ZONE_NAME || ''
       };
       this._handleBoundarySelection({ detail: selection });
       void this.selectBoundary({ type: 'tabia', id: selection.id, label: selection.name_en }, { writeUrl: false });
@@ -2155,7 +2158,10 @@ class DroughtDashboard {
     if (!row) { target.textContent = 'No HLS monthly NDMI record is retained for this Tabia.'; return; }
     const value = Number(row.ndmi_mean);
     const coverage = Number(row.coverage_pct);
-    target.innerHTML = `<strong>${row.tabia_name_en || 'Selected Tabia'}</strong><br>NDMI mean: ${Number.isFinite(value) ? value.toFixed(3) : 'not available'} · Valid coverage: ${Number.isFinite(coverage) ? `${coverage.toFixed(1)}%` : 'not recorded'} · Quality: ${String(row.quality_status).replaceAll('_', ' ')}.`;
+    const zone = row.zone_name_en || selection.zone_name_en || 'not recorded';
+    const woreda = row.woreda_name_en || selection.parent_name_en || 'not recorded';
+    const tabia = row.tabia_name_en || selection.name_en || 'Selected Tabia';
+    target.innerHTML = `<div class="drought-source-meta"><span>Zone: ${zone}</span><span>Woreda: ${woreda}</span><span>Tabia: ${tabia}</span></div><strong>${tabia}</strong><br>NDMI mean: ${Number.isFinite(value) ? value.toFixed(3) : 'not available'} · Valid coverage: ${Number.isFinite(coverage) ? `${coverage.toFixed(1)}%` : 'not recorded'} · Quality: ${String(row.quality_status).replaceAll('_', ' ')}.`;
   }
 
   async _highlightHistoryTabia(selection) {
@@ -2539,7 +2545,8 @@ class DroughtDashboard {
       waterUse: 'Retained WaPOR zonal mean; it is vegetation water-use context, not crop extent, yield, or food-security status.'
     };
     const summary = summaries[this.mode] || 'Approved evidence value unavailable';
-    target.innerHTML = `<strong>Tabia detail · ${title}</strong><span>${summary}</span><small>Coverage ${coverage} · quality ${quality}. ${descriptions[this.mode] || ''}</small>`;
+    const identity = `<div class="drought-source-meta"><span>Zone: ${value.zone_name_en || 'not recorded'}</span><span>Woreda: ${value.woreda_name_en || 'not recorded'}</span><span>Tabia: ${value.tabia_name_en || 'Selected Tabia'}</span></div>`;
+    target.innerHTML = `${identity}<strong>Tabia detail · ${title}</strong><span>${summary}</span><small>Coverage ${coverage} · quality ${quality}. ${descriptions[this.mode] || ''}</small>`;
     // This shared marker covers both a user click and an already-selected
     // Tabia restored from a deep link. It gives the performance harness a
     // paint-aware, evidence-specific completion signal.

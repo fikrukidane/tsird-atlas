@@ -486,6 +486,7 @@ BOUNDARY_SQL = {
     "tabia": """
       SELECT gid, tsird_tabia_id, "TABIA" AS name_en, tabia_tig AS name_ti,
         "WEREDA" AS parent_name_en,
+        "ZONES" AS zone_name_en,
         ARRAY[ST_XMin(ST_Envelope(geometry)), ST_YMin(ST_Envelope(geometry)),
               ST_XMax(ST_Envelope(geometry)), ST_YMax(ST_Envelope(geometry))] AS bbox,
         ST_AsGeoJSON(geometry)::json AS geometry
@@ -494,6 +495,7 @@ BOUNDARY_SQL = {
     "woreda": """
       SELECT gid, "WEREDA" AS name_en, woreda_tig AS name_ti,
         NULL::text AS parent_name_en,
+        NULL::text AS zone_name_en,
         ARRAY[ST_XMin(ST_Envelope(geometry)), ST_YMin(ST_Envelope(geometry)),
               ST_XMax(ST_Envelope(geometry)), ST_YMax(ST_Envelope(geometry))] AS bbox,
         ST_AsGeoJSON(geometry)::json AS geometry
@@ -604,6 +606,7 @@ SELECT json_build_object(
       'tabia_name_ti', t.tabia_tig,
       'woreda_name_en', t."WEREDA",
       'woreda_name_ti', w.woreda_tig,
+      'zone_name_en', t."ZONES",
       'rainfall_mm', c.rainfall_mm,
       'baseline_median_mm', c.baseline_median_mm,
       'percentile', c.percentile,
@@ -749,7 +752,7 @@ SELECT COALESCE(json_agg(json_build_object(
   'type', 'Feature', 'geometry', ST_AsGeoJSON(t.geometry)::json,
   'properties', json_build_object(
     'tsird_tabia_id', n.tsird_tabia_id, 'tabia_name_en', t."TABIA",
-    'woreda_name_en', t."WEREDA", 'value', n.ndmi_mean,
+    'woreda_name_en', t."WEREDA", 'zone_name_en', t."ZONES", 'value', n.ndmi_mean,
     'ndmi_mean', n.ndmi_mean, 'coverage_pct', n.coverage_pct,
     'quality_status', n.quality_status
   )
@@ -1196,7 +1199,7 @@ def _public_indicator_geometry() -> dict:
     return {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": feature.get("geometry"), "properties": {
             key: feature.get("properties", {}).get(key)
-            for key in ("tsird_tabia_id", "tabia_name_en", "tabia_name_ti", "woreda_name_en", "woreda_name_ti")
+            for key in ("tsird_tabia_id", "tabia_name_en", "tabia_name_ti", "woreda_name_en", "woreda_name_ti", "zone_name_en")
             if isinstance(feature, dict) and isinstance(feature.get("properties"), dict) and key in feature["properties"]
         }} for feature in features if isinstance(feature, dict)
     ]}
@@ -2716,6 +2719,7 @@ async def boundary(boundary_type: str, boundary_id: str):
         "name_en": row["name_en"] or "",
         "name_ti": row["name_ti"] or "",
         "parent_name_en": row["parent_name_en"] or "",
+        "zone_name_en": row["zone_name_en"] or "",
         "bbox": list(row["bbox"]) if row["bbox"] else None,
         "geometry": row["geometry"],
     }
