@@ -297,7 +297,7 @@ EXPOSURE_FEATURE_SQL = {
         'native_resolution',(SELECT native_resolution FROM active_run)),
       'features',coalesce(json_agg(json_build_object(
         'type','Feature','id',p.tsird_tabia_id,'geometry',ST_AsGeoJSON(t.geometry)::json,
-        'properties',json_build_object('tsird_tabia_id',p.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",
+        'properties',json_build_object('tsird_tabia_id',p.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",'zone_name_en',t."ZONES",
           'population_total',p.population_total,'people_per_sq_km',p.people_per_sq_km,
           'coverage_pct',p.coverage_pct,'quality_status',p.quality_status)
       ) ORDER BY t."TABIA"),'[]'::json))
@@ -314,7 +314,7 @@ EXPOSURE_FEATURE_SQL = {
         'cropland_class',(SELECT cropland_class FROM active_run),'native_resolution',(SELECT native_resolution FROM active_run)),
       'features',coalesce(json_agg(json_build_object(
         'type','Feature','id',c.tsird_tabia_id,'geometry',ST_AsGeoJSON(t.geometry)::json,
-        'properties',json_build_object('tsird_tabia_id',c.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",
+        'properties',json_build_object('tsird_tabia_id',c.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",'zone_name_en',t."ZONES",
           'cropland_pct',c.cropland_pct,'cropland_area_ha',c.cropland_area_ha,
           'coverage_pct',c.coverage_pct,'quality_status',c.quality_status)
       ) ORDER BY t."TABIA"),'[]'::json))
@@ -330,7 +330,7 @@ EXPOSURE_FEATURE_SQL = {
         'source_product',(SELECT source_product FROM active_run),'method',(SELECT main_road_definition FROM active_run)),
       'features',coalesce(json_agg(json_build_object(
         'type','Feature','id',a.tsird_tabia_id,'geometry',ST_AsGeoJSON(t.geometry)::json,
-        'properties',json_build_object('tsird_tabia_id',a.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",
+        'properties',json_build_object('tsird_tabia_id',a.tsird_tabia_id,'tabia_name_en',t."TABIA",'woreda_name_en',t."WEREDA",'zone_name_en',t."ZONES",
           'nearest_road_m',a.nearest_road_m,'tigray_roads_2006_intersects',a.tigray_roads_2006_intersects,
           'quality_status',a.quality_status)
       ) ORDER BY t."TABIA"),'[]'::json))
@@ -529,7 +529,7 @@ SELECT
   COALESCE(json_agg(row_to_json(condition) ORDER BY condition.tabia_name_en)
     FILTER (WHERE condition.tsird_tabia_id IS NOT NULL), '[]'::json) AS conditions
 FROM (
-  SELECT c.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+  SELECT c.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
          c.rainfall_mm, c.baseline_median_mm, c.percentile, c.condition_class,
          c.grid_cell_count, c.coverage_pct, c.quality_status
   FROM tsird.drought_tabia_rainfall_condition c
@@ -576,7 +576,7 @@ SELECT
   COALESCE(json_agg(row_to_json(condition) ORDER BY condition.tabia_name_en)
     FILTER (WHERE condition.tsird_tabia_id IS NOT NULL), '[]'::json) AS conditions
 FROM (
-  SELECT c.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+  SELECT c.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
          c.rainfall_mm, c.baseline_median_mm, c.percentile, c.condition_class,
          c.grid_cell_count, c.coverage_pct, c.quality_status
   FROM tsird.drought_tabia_rainfall_condition c
@@ -637,7 +637,7 @@ SELECT
   COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en)
     FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
 FROM (
-  SELECT p.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+  SELECT p.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
          p.rainfall_mm, p.baseline_median_mm, p.provisional_percentile,
          p.comparison_status, p.grid_cell_count, p.coverage_pct, p.quality_status
   FROM tsird.drought_tabia_preliminary_rainfall p
@@ -655,7 +655,7 @@ WITH latest_run AS (
 )
 SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en) FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
-FROM (SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+FROM (SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
  n.ndvi_mean, n.ndvi_median, n.valid_pixel_count, n.grid_cell_count, n.coverage_pct, n.qflag_nonzero_count, n.quality_status
  FROM tsird.drought_tabia_ndvi n JOIN latest_run r USING (run_id) JOIN tigray_tabias_ws t USING (tsird_tabia_id)
  ORDER BY t."TABIA" LIMIT $1) summary
@@ -673,7 +673,7 @@ SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en)
    FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
 FROM (
- SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+ SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
         n.ndmi_mean, n.ndmi_median, n.valid_pixel_count, n.grid_cell_count,
         n.coverage_pct, n.quality_status
  FROM tsird.drought_tabia_sentinel2_ndmi n
@@ -695,7 +695,7 @@ SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en)
    FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
 FROM (
- SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+ SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
         n.ndmi_mean, n.ndmi_median, n.valid_pixel_count, n.grid_cell_count,
         n.coverage_pct, n.quality_status
  FROM tsird.drought_tabia_sentinel2_ndmi n
@@ -721,6 +721,7 @@ SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
    FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
 FROM (
  SELECT n.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+        t."ZONES" AS zone_name_en,
         n.ndmi_mean, n.ndmi_median, n.valid_observation_pixel_count,
         n.candidate_observation_pixel_count, n.coverage_pct,
         n.candidate_acquisition_count, n.usable_acquisition_count,
@@ -769,7 +770,7 @@ WITH latest_run AS (
 )
 SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en) FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
-FROM (SELECT s.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+FROM (SELECT s.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
  s.swi010_mean, s.swi040_mean, s.swi100_mean, s.qflag040_mean, s.valid_pixel_count, s.grid_cell_count, s.coverage_pct, s.quality_status
  FROM tsird.drought_tabia_swi s JOIN latest_run r USING (run_id) JOIN tigray_tabias_ws t USING (tsird_tabia_id)
  ORDER BY t."TABIA" LIMIT $1) summary
@@ -782,7 +783,7 @@ WITH latest_run AS (
 )
 SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en) FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
-FROM (SELECT l.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, l.lst_c_mean, l.errorbar_c_mean, l.ppp_mean, l.qflag_mean, l.valid_pixel_count, l.grid_cell_count, l.coverage_pct, l.quality_status
+FROM (SELECT l.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en, l.lst_c_mean, l.errorbar_c_mean, l.ppp_mean, l.qflag_mean, l.valid_pixel_count, l.grid_cell_count, l.coverage_pct, l.quality_status
  FROM tsird.drought_tabia_lst l JOIN latest_run r USING (run_id) JOIN tigray_tabias_ws t USING (tsird_tabia_id)
  ORDER BY t."TABIA" LIMIT $1) summary
 """
@@ -794,7 +795,7 @@ WITH latest_run AS (
 )
 SELECT (SELECT row_to_json(latest_run) FROM latest_run) AS run,
  COALESCE(json_agg(row_to_json(summary) ORDER BY summary.tabia_name_en) FILTER (WHERE summary.tsird_tabia_id IS NOT NULL), '[]'::json) AS summaries
-FROM (SELECT w.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en,
+FROM (SELECT w.tsird_tabia_id, t."TABIA" AS tabia_name_en, t."WEREDA" AS woreda_name_en, t."ZONES" AS zone_name_en,
  w.transpiration_mm, w.aeti_mm, w.valid_pixel_count, w.grid_cell_count, w.coverage_pct, w.quality_status
  FROM tsird.drought_tabia_wapor w JOIN latest_run r USING (run_id) JOIN tigray_tabias_ws t USING (tsird_tabia_id)
  ORDER BY t."TABIA" LIMIT $1) summary
@@ -1926,7 +1927,7 @@ async def drought_development_priority_historical_replay_features(snapshot_id: s
                   coalesce(json_agg(json_build_object(
                     'type', 'Feature', 'geometry', ST_AsGeoJSON(t.geometry)::json,
                     'properties', json_build_object(
-                      'tsird_tabia_id', a.tsird_tabia_id, 'tabia_name_en', t."TABIA", 'woreda_name_en', t."WEREDA",
+                      'tsird_tabia_id', a.tsird_tabia_id, 'tabia_name_en', t."TABIA", 'woreda_name_en', t."WEREDA", 'zone_name_en', t."ZONES",
                       'priority_class', a.priority_class, 'priority_rank', a.priority_rank,
                       'planning_action', a.planning_action, 'triggered_rules', a.triggered_rules,
                       'rainfall_percentile', a.rainfall_percentile, 'rainfall_mm', a.rainfall_mm,
@@ -2252,7 +2253,7 @@ async def development_fews_net_context_for_tabia(run_id: str, tabia_id: str):
         conn = await asyncpg.connect(DB_DSN)
         try:
             tabia = await conn.fetchrow(
-                'SELECT "TABIA" AS tabia_name_en, "WEREDA" AS woreda_name_en FROM tigray_tabias_ws WHERE tsird_tabia_id=$1', tabia_id)
+                'SELECT "TABIA" AS tabia_name_en, "WEREDA" AS woreda_name_en, "ZONES" AS zone_name_en FROM tigray_tabias_ws WHERE tsird_tabia_id=$1', tabia_id)
             rows = await conn.fetch("""SELECT feature_id, properties
                 FROM tsird.drought_fews_net_context_feature f
                 JOIN tigray_tabias_ws t ON ST_Intersects(f.geometry, t.geometry)
@@ -2674,7 +2675,7 @@ async def development_history(indicator: str, tabia_id: str):
     try:
         conn = await asyncpg.connect(DB_DSN)
         try:
-            tabia = await conn.fetchrow('SELECT "TABIA" AS tabia_name_en, "WEREDA" AS woreda_name_en FROM tigray_tabias_ws WHERE tsird_tabia_id = $1', tabia_id)
+            tabia = await conn.fetchrow('SELECT "TABIA" AS tabia_name_en, "WEREDA" AS woreda_name_en, "ZONES" AS zone_name_en FROM tigray_tabias_ws WHERE tsird_tabia_id = $1', tabia_id)
             rows = await conn.fetch(sql, tabia_id)
         finally:
             await conn.close()

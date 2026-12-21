@@ -1782,7 +1782,8 @@ class InteractionController {
         type: 'tabia',
         id: props.tsird_tabia_id,
         name_en: props.TABIA || '',
-        parent_name_en: props.WEREDA || ''
+        parent_name_en: props.WEREDA || '',
+        zone_name_en: props.ZONES || props.ZONE_NAME || ''
       }
     }));
   }

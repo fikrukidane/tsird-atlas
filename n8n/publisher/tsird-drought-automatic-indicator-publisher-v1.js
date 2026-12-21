@@ -38,21 +38,21 @@ const RASTERS = [
   ["native-raster-wapor", "wapor-transpiration-current.tif", "TSIRD display-ready FAO WaPOR transpiration native grid", "water_use"],
 ];
 const SUMMARY_FIELDS = {
-  observed: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "rainfall_mm", "baseline_median_mm", "percentile", "condition_class", "coverage_pct", "quality_status"],
-  rapid: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "rainfall_mm", "baseline_median_mm", "provisional_percentile", "comparison_status", "coverage_pct", "quality_status"],
-  vegetation: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "ndvi_mean", "ndvi_median", "coverage_pct", "quality_status"],
-  vegetation_moisture: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "ndmi_mean", "ndmi_median", "coverage_pct", "quality_status"],
-  soil_water: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "swi010_mean", "swi040_mean", "swi100_mean", "coverage_pct", "quality_status"],
-  thermal: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "lst_c_mean", "errorbar_c_mean", "coverage_pct", "quality_status"],
-  water_use: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "transpiration_mm", "aeti_mm", "coverage_pct", "quality_status"],
+  observed: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "rainfall_mm", "baseline_median_mm", "percentile", "condition_class", "coverage_pct", "quality_status"],
+  rapid: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "rainfall_mm", "baseline_median_mm", "provisional_percentile", "comparison_status", "coverage_pct", "quality_status"],
+  vegetation: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "ndvi_mean", "ndvi_median", "coverage_pct", "quality_status"],
+  vegetation_moisture: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "ndmi_mean", "ndmi_median", "coverage_pct", "quality_status"],
+  soil_water: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "swi010_mean", "swi040_mean", "swi100_mean", "coverage_pct", "quality_status"],
+  thermal: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "lst_c_mean", "errorbar_c_mean", "coverage_pct", "quality_status"],
+  water_use: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "transpiration_mm", "aeti_mm", "coverage_pct", "quality_status"],
 };
 const HISTORY_SOURCES = ["rapid", "ndvi", "vegetation_moisture", "swi", "lst", "wapor"];
-const HISTORY_FIELDS = ["tsird_tabia_id", "value", "baseline_median_mm", "percentile", "comparison_status", "coverage_pct", "quality_status", "reference_median", "reference_deviation_pct", "reference_year_count", "reference_status"];
+const HISTORY_FIELDS = ["tsird_tabia_id", "value", "baseline_median_mm", "percentile", "comparison_status", "coverage_pct", "quality_status", "reference_median", "reference_deviation_pct", "reference_year_count", "reference_status", "tabia_name_en", "woreda_name_en", "zone_name_en"];
 const EXPOSURE_MEASURES = ["population", "cropland", "road"];
 const EXPOSURE_PROPERTIES = {
-  population: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "population_total", "people_per_sq_km", "coverage_pct", "quality_status"],
-  cropland: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "cropland_pct", "cropland_area_ha", "coverage_pct", "quality_status"],
-  road: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "nearest_road_m", "tigray_roads_2006_intersects", "quality_status"],
+  population: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "population_total", "people_per_sq_km", "coverage_pct", "quality_status"],
+  cropland: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "cropland_pct", "cropland_area_ha", "coverage_pct", "quality_status"],
+  road: ["tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "nearest_road_m", "tigray_roads_2006_intersects", "quality_status"],
 };
 const MAPSHAPER_VERSION = "mapshaper@0.7.83";
 const DISPLAY_SIMPLIFICATION_INTERVAL_METERS = 75;
@@ -176,7 +176,7 @@ function tabiaGeometry(payload) {
   if (!payload || payload.type !== "FeatureCollection" || !Array.isArray(payload.features)) fail("Tabia geometry is invalid");
   return {type:"FeatureCollection", schema_version:"tsird-public-tabia-geometry/v1", features:payload.features.map((feature) => {
     if (!feature || !feature.geometry || !feature.properties || typeof feature.properties.tsird_tabia_id !== "string") fail("Tabia geometry feature is invalid");
-    const properties={}; for (const field of ["tsird_tabia_id", "tabia_name_en", "tabia_name_ti", "woreda_name_en", "woreda_name_ti"]) if (Object.hasOwn(feature.properties,field)) properties[field]=feature.properties[field];
+    const properties={}; for (const field of ["tsird_tabia_id", "tabia_name_en", "tabia_name_ti", "woreda_name_en", "woreda_name_ti", "zone_name_en"]) if (Object.hasOwn(feature.properties,field)) properties[field]=feature.properties[field];
     return {type:"Feature",geometry:{...feature.geometry, coordinates:roundDisplayCoordinates(feature.geometry.coordinates)},properties};
   })};
 }

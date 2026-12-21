@@ -26,6 +26,11 @@
 .drought-mode-controls button { border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #334155; cursor: pointer; padding: 6px 4px; }
 .drought-mode-controls button.is-active { background: #0f3d56; border-color: #0f3d56; color: white; }
 .drought-content { padding: 0 12px 8px; }
+.drought-indicator-explainer { margin: 0 12px 9px; padding: 9px 10px; border: 1px solid #bfdbfe; border-left: 4px solid #2563eb; border-radius: 5px; background: #eff6ff; color: #334155; line-height: 1.35; }
+.drought-indicator-explainer-heading { display: flex; justify-content: space-between; gap: 8px; color: #0f3d56; }
+.drought-indicator-explainer-heading span { color: #64748b; font-size: 10px; }
+.drought-indicator-explainer p { margin: 5px 0 0; font-size: 11px; }
+.drought-indicator-explainer-limit { color: #7c2d12; }
 .drought-spatial-control { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin: 7px 0; padding: 6px 7px; border: 1px solid #bae6fd; border-radius: 4px; background: #f0f9ff; color: #0c4a6e; font-size: 11px; }
 .drought-spatial-control > div { display: flex; justify-content: flex-end; gap: 3px; }
 .drought-spatial-control button { border: 1px solid #7dd3fc; border-radius: 3px; background: white; color: #075985; cursor: pointer; padding: 3px 5px; font-size: 10px; }

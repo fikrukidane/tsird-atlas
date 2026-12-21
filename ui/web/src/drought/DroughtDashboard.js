@@ -694,6 +694,10 @@ class DroughtDashboard {
       controls.appendChild(button);
     });
     root.appendChild(controls);
+    this.explainer = document.createElement('section');
+    this.explainer.className = 'drought-indicator-explainer';
+    this.explainer.setAttribute('aria-label', 'Layman definition of this indicator');
+    root.appendChild(this.explainer);
     this.content = document.createElement('div');
     this.content.className = 'drought-content';
     root.appendChild(this.content);
@@ -768,11 +772,30 @@ class DroughtDashboard {
     return `${record.label || 'Evidence'}: ${String(record.source_observation_end).slice(0, 10)} · ${status}`;
   }
 
+  _renderIndicatorExplanation() {
+    if (!this.explainer) return;
+    const explanations = {
+      observed: ['Rainfall: water coming from the sky', 'This shows how much rain was recorded in the selected period in and around each Tabia.', 'Rain is one of the first things we look at when asking whether plants, animals, and people may have received enough water.', 'Rainfall alone cannot tell us whether crops grew well, wells have water, or families are food secure.'],
+      rapid: ['Rapid rain: the newest rainfall clue', 'This gives an early picture of recent rain before the final rainfall record is ready.', 'It can help us notice a recent change sooner.', 'Early values may change after the full record is checked, so they should not be treated as final.'],
+      vegetation: ['Vegetation: how green and healthy plants look', 'This shows how green the land appears from space. Greener areas usually have more active or healthier-looking plants at that time.', 'It helps us see how plants may be responding after rain and during the growing season.', 'A green or brown appearance can also be caused by crop stage, soil, clouds, grazing, pests, or other stresses—not only lack of rain.'],
+      moisture: ['Vegetation moisture: water held by leaves and plant cover', 'This gives a clue about how much moisture plants are holding. When plants do not get enough water, their leaves and cover may lose moisture and look less healthy.', 'It can add useful context when plants still look green but may be beginning to lose water. Healthy vegetation may also provide forage, but this indicator does not measure forage amount or whether animals are present.', 'It is an experimental clue, not a direct measurement of water in every plant, and it is not a drought classification or decision rule.'],
+      soilWater: ['Soil water: wetness near the ground', 'This gives a broad picture of how wet or dry the soil surface may be over a large area.', 'It helps us compare what is happening in the soil with rainfall and the condition of plants.', 'It is a broad estimate, not a soil sample from a farm, and conditions can be different from one field or Tabia to another.'],
+      thermal: ['Land temperature: how hot the ground surface is', 'This shows how warm or cool the land surface appears, rather than the air temperature people feel.', 'Hotter ground can add context when considered together with rainfall, soil wetness, and plant condition.', 'Shade, clouds, altitude, bare ground, time of day, and many non-drought causes can change the result.'],
+      waterUse: ['Crop water use: water being used by growing plants', 'This estimates how much water plants are using as they grow and release water into the air.', 'It can help show where plants are actively growing and using water, especially when read together with rainfall and plant condition.', 'It is not a crop map, harvest estimate, drought class, or measure of food available to families.'],
+      history: ['History: what changed over time', 'This puts the available observations for a place and indicator in date order.', 'It helps us see whether the observed condition went up, went down, or stayed similar since an earlier period.', 'A missing month is not filled in, and one changing indicator does not describe the whole drought situation.'],
+      outlook: ['Outlook: the chance of wetter or drier rain', 'This shows a provider’s estimate of whether rainfall may be below normal, near normal, or above normal for a wider area and period.', 'It gives forward-looking background that can be compared with what has already been observed.', 'It is not a local promise about the weather, a drought classification, a priority list, or a recommendation.'],
+      vulnerability: ['People, land, and access: important background information', 'These layers show separate background facts such as estimated population, cultivated land, or distance to mapped roads.', 'They help us understand the place where environmental conditions are being observed.', 'They are not a count of people currently affected, a full access assessment, or a priority score.']
+    };
+    const [title, what, why, limit] = explanations[this.mode] || explanations.observed;
+    this.explainer.innerHTML = `<div class="drought-indicator-explainer-heading"><strong>${title}</strong><span>layman definition</span></div><p><b>What it means:</b> ${what}</p><p><b>Why it helps:</b> ${why}</p><p class="drought-indicator-explainer-limit"><b>Keep in mind:</b> ${limit}</p>`;
+  }
+
   _renderMode() {
     if (this.freshnessElement) this.freshnessElement.textContent = this._publicFreshnessLabel();
     const tableLink = document.querySelector('#drought-dashboard .drought-table-link');
     if (tableLink) tableLink.href = this._publicTableHref();
     document.body.dataset.tsirdDroughtMode = this.mode;
+    this._renderIndicatorExplanation();
     document.querySelectorAll('#drought-dashboard [data-mode]').forEach(button => {
       button.classList.toggle('is-active', button.dataset.mode === this.mode);
     });
@@ -2105,7 +2128,10 @@ class DroughtDashboard {
         const target = this.content && this.content.querySelector('[data-public-evidence-selection], [data-indicator-selection]');
         if (target) {
           target.dataset.selectedTabia = String(selection.id);
-          target.innerHTML = `<strong>Tabia detail · ${selection.name_en || 'Selected Tabia'}</strong><span>No retained ${this._indicatorLabel(this._indicatorKindForMode())} value is available for this Tabia.</span><small>This indicator does not infer a value where the retained source has insufficient coverage.</small>`;
+          const zone = selection.zone_name_en || 'not recorded';
+          const woreda = selection.parent_name_en || 'not recorded';
+          const tabia = selection.name_en || 'Selected Tabia';
+          target.innerHTML = `<div class="drought-source-meta"><span>Zone: ${zone}</span><span>Woreda: ${woreda}</span><span>Tabia: ${tabia}</span></div><strong>Selected indicator detail</strong><span>No retained ${this._indicatorLabel(this._indicatorKindForMode())} value is available for this Tabia.</span><small>This indicator does not infer a value where the retained source has insufficient coverage.</small>`;
         }
       }
     }
@@ -2388,7 +2414,10 @@ class DroughtDashboard {
     source.addFeature(feature);
     if (options.fit !== false) {
       this.map.getView().fit(feature.getGeometry().getExtent(), {
-        padding: [45, 420, 45, 45], maxZoom: boundaryType === 'tabia' ? 12 : 10, duration: 400
+        // Keep enough surrounding geography visible for orientation. A Tabia
+        // selection should show its wider administrative context, not only
+        // the selected polygon beneath the dashboard panel.
+        padding: [45, 420, 45, 45], maxZoom: 10, duration: 400
       });
     }
   }
@@ -2546,7 +2575,7 @@ class DroughtDashboard {
     };
     const summary = summaries[this.mode] || 'Approved evidence value unavailable';
     const identity = `<div class="drought-source-meta"><span>Zone: ${value.zone_name_en || 'not recorded'}</span><span>Woreda: ${value.woreda_name_en || 'not recorded'}</span><span>Tabia: ${value.tabia_name_en || 'Selected Tabia'}</span></div>`;
-    target.innerHTML = `${identity}<strong>Tabia detail · ${title}</strong><span>${summary}</span><small>Coverage ${coverage} · quality ${quality}. ${descriptions[this.mode] || ''}</small>`;
+    target.innerHTML = `${identity}<strong>Selected indicator detail</strong><span>${summary}</span><small>Coverage ${coverage} · quality ${quality}. ${descriptions[this.mode] || ''}</small>`;
     // This shared marker covers both a user click and an already-selected
     // Tabia restored from a deep link. It gives the performance harness a
     // paint-aware, evidence-specific completion signal.

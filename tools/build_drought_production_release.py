@@ -190,20 +190,20 @@ def public_rainfall_index(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 WORKSPACE_SUMMARY_FIELDS = {
-    "observed": ("conditions", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "rainfall_mm", "baseline_median_mm", "percentile", "condition_class", "coverage_pct", "quality_status")),
-    "rapid": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "rainfall_mm", "baseline_median_mm", "provisional_percentile", "comparison_status", "coverage_pct", "quality_status")),
-    "vegetation": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "ndvi_mean", "ndvi_median", "coverage_pct", "quality_status")),
-    "vegetation_moisture": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "ndmi_mean", "ndmi_median", "coverage_pct", "quality_status")),
-    "soil_water": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "swi010_mean", "swi040_mean", "swi100_mean", "coverage_pct", "quality_status")),
-    "thermal": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "lst_c_mean", "errorbar_c_mean", "coverage_pct", "quality_status")),
-    "water_use": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "transpiration_mm", "aeti_mm", "coverage_pct", "quality_status")),
+    "observed": ("conditions", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "rainfall_mm", "baseline_median_mm", "percentile", "condition_class", "coverage_pct", "quality_status")),
+    "rapid": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "rainfall_mm", "baseline_median_mm", "provisional_percentile", "comparison_status", "coverage_pct", "quality_status")),
+    "vegetation": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "ndvi_mean", "ndvi_median", "coverage_pct", "quality_status")),
+    "vegetation_moisture": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "ndmi_mean", "ndmi_median", "coverage_pct", "quality_status")),
+    "soil_water": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "swi010_mean", "swi040_mean", "swi100_mean", "coverage_pct", "quality_status")),
+    "thermal": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "lst_c_mean", "errorbar_c_mean", "coverage_pct", "quality_status")),
+    "water_use": ("summaries", ("tsird_tabia_id", "tabia_name_en", "woreda_name_en", "zone_name_en", "transpiration_mm", "aeti_mm", "coverage_pct", "quality_status")),
 }
 
 HISTORY_ROW_FIELDS = (
     "tsird_tabia_id", "value", "baseline_median_mm", "percentile",
     "comparison_status", "coverage_pct", "quality_status",
     "reference_median", "reference_deviation_pct", "reference_year_count",
-    "reference_status", "tabia_name_en", "woreda_name_en",
+    "reference_status", "tabia_name_en", "woreda_name_en", "zone_name_en",
     # HLS history uses the generic value field for shared history routes, but
     # the dashboard's vegetation-moisture view also needs its indicator-native
     # field.  Retain both so historical HLS snapshots render the same way as
