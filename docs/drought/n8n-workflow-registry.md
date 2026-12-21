@@ -49,7 +49,7 @@ All schedule times use `Africa/Addis_Ababa`.
 | `c3s-skill-pilot` | C3S–CHIRPS seasonal skill pilot v1 | fixed 1993–2016 August ECMWF System 51 / CHIRPS regional comparison | Manual development study; no schedule activated | Tracked and inactive. It deletes source rasters and retains annual regional summaries plus leave-one-year-out tercile Brier diagnostics. It is not Woreda/Tabia skill, calibration, a provider-issued forecast, or a public Outlook. |
 | `fews-net-food-security` | FEWS NET public classification discovery v1 | official Ethiopia publication and linked-asset metadata only | Weekly availability check pending local n8n activation; no automatic provider-geometry retention | The loader retains the reviewed January--July 2026 native-FSC issues for the historical comparison view. The future check remains a provider-catalogue gate until an explicit release-selection and validity-period rule is approved. No Tabia crosswalk or TSIRD food-security class is created. |
 | `storage-inventory` | Drought storage inventory v1 | read-only storage inventory | First day of month, 07:15 | **Active locally.** Read-only; it never archives or deletes. Capacity status is reviewed in Pipeline Control and n8n execution history. |
-| `automatic-indicator-publisher` | Automatic retained indicator publisher v1 | fixed local API reads, fixed display-ready raster package, pinned-host SFTP and `activate-indicators` | Daily 10:30 Addis after a manual end-to-end rehearsal | Tracked and inactive. It coalesces complete source-derived evidence, avoids duplicates with a persistent fingerprint, and can advance only the separate public indicator pointer. |
+| `automatic-indicator-publisher` | Automatic retained indicator publisher v1 | fixed local API reads, fixed display-ready raster package, pinned-host SFTP and `activate-indicators` | Daily 10:30 Addis after the source refresh window | **Published in local n8n.** It coalesces complete source-derived evidence, avoids duplicates with a persistent fingerprint, and can advance only the separate public indicator pointer. |
 
 ## Existing inactive n8n workflow records
 
@@ -78,9 +78,10 @@ remain unpublished/inactive:
 
 ## Current scheduling decision
 
-Six local-only, bounded workflows are active as of 2026-09-14: calendar-aware
+The local n8n instance has the following published, bounded workflows: calendar-aware
 CHIRPS final monthly refresh, CHIRPS rapid, NDVI metadata, SWI metadata,
-WaPOR’s provider-gated refresh, and monthly storage inventory. Their
+WaPOR’s provider-gated refresh, monthly storage inventory, the guarded HLS
+vegetation-moisture refresh, and the automatic retained-indicator publisher. Their
 operational notice is deliberately local: the n8n execution record plus
 Pipeline Control’s redacted source receipt. There is no email, external
 webhook, automatic retry storm, or VPS action.
@@ -93,6 +94,8 @@ webhook, automatic retry storm, or VPS action.
 | `paMEAIeZkmLcgsav` | CDSE SWI source probe v1 | Daily 06:50 Addis |
 | `ZmPT6StaKMtWlpNM` | WaPOR crop water-use v1 | Daily 07:00 Addis |
 | `WHt7tJ7U3DGQ4k8f` | Drought storage inventory v1 | Day 1, 07:15 Addis |
+| — | HLS NDMI refresh and guarded publisher v1 | Saturday 10:00 Addis |
+| — | Automatic retained indicator publisher v1 | Daily 10:30 Addis |
 
 The final-month CHIRPS endpoint accepts a parameterized request, but its
 development-test shortcut is deliberately fixed to June–July 2026. A future
@@ -153,7 +156,7 @@ images, execute an arbitrary remote command, remove files, or schedule itself.
 Until the credentials are bound and a named approver supplies a package, it
 remains an inactive local import template.
 
-## Automatic indicator publisher (tracked template; not yet activated)
+## Automatic indicator publisher (published local workflow)
 
 The automatic indicator publisher is separate from the reviewed-release
 publisher. It accepts only the verified production host, uses the existing
@@ -166,3 +169,9 @@ means an unchanged daily check does not upload or activate another package.
 
 Its setup and mandatory first rehearsal are in
 [n8n automatic indicator publisher setup](n8n-automatic-indicator-publisher-setup.md).
+
+The first successful production publication was verified on 2026-12-21 UTC
+with release `2026-12-21T030102Z-indicators`. The publisher is currently shown
+as **Published** in n8n. An unchanged daily check is intentionally a no-op;
+when a complete changed package passes all gates, it publishes a new versioned
+indicator release and advances only the indicator pointer.
