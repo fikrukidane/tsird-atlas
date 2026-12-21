@@ -726,7 +726,7 @@ FROM (
  FROM tsird.drought_tabia_hls_ndmi n
  JOIN latest_run r USING (run_id)
  JOIN tigray_tabias_ws t USING (tsird_tabia_id)
- ORDER BY t."TABIA" LIMIT $1
+ ORDER BY t."TABIA" LIMIT $2
 ) summary
 """
 

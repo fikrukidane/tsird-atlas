@@ -423,7 +423,7 @@ def validate_release(
         required = {"drought-evidence-summary", "drought-workspace-latest", "release-status", "exposure-population", "exposure-cropland", "exposure-road", *AUTO_INDICATOR_RASTERS}
         if not required.issubset(names):
             fail("auto-validated indicator release lacks a required current indicator summary or fixed native raster")
-        allowed_history = re.compile(r"^(tabia-geometry|tabia-geometry-display|observed-rainfall-runs|observed-rainfall-run-[a-z0-9-]+|evidence-(rapid|ndvi|swi|lst|wapor)-runs|evidence-(rapid|ndvi|swi|lst|wapor)-run-[a-z0-9-]+)$")
+        allowed_history = re.compile(r"^(tabia-geometry|tabia-geometry-display|observed-rainfall-runs|observed-rainfall-run-[a-z0-9-]+|evidence-(rapid|ndvi|vegetation_moisture|swi|lst|wapor)-runs|evidence-(rapid|ndvi|vegetation_moisture|swi|lst|wapor)-run-[a-z0-9-]+)$")
         unexpected = names - required
         if any(not allowed_history.fullmatch(name) for name in unexpected):
             fail("auto-validated indicator release contains an unapproved asset")
