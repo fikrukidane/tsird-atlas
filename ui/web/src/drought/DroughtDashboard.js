@@ -2108,6 +2108,27 @@ class DroughtDashboard {
   _handleBoundarySelection(event) {
     const selection = event && event.detail;
     if (!selection || selection.type !== 'tabia' || !selection.id) return;
+    // Some production MapServer responses expose the Tabia and Woreda fields
+    // but omit the Zone attribute.  Resolve the stable boundary record before
+    // rendering so the identity card is consistent across indicators and
+    // environments.  The original selection remains the fallback if the
+    // lookup is unavailable.
+    if (!selection.zone_name_en) {
+      fetch(`${this.boundaryUrl}/tabia/${encodeURIComponent(selection.id)}`, { cache: 'no-store' })
+        .then(response => response.ok ? response.json() : null)
+        .then(boundary => {
+          const enriched = boundary && boundary.zone_name_en
+            ? { ...selection, zone_name_en: boundary.zone_name_en, parent_name_en: selection.parent_name_en || boundary.parent_name_en, name_en: selection.name_en || boundary.name_en }
+            : selection;
+          this._applyBoundarySelection(enriched);
+        })
+        .catch(() => this._applyBoundarySelection(selection));
+      return;
+    }
+    this._applyBoundarySelection(selection);
+  }
+
+  _applyBoundarySelection(selection) {
     this.historyTabiaId = selection.id;
     this.historyTabiaLabel = [selection.name_en, selection.parent_name_en].filter(Boolean).join(' — ') || 'Selected Tabia';
     if (this.mode === 'history') {
