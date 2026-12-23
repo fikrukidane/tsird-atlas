@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TSIRD Rainfall Trends &amp; Historical Conditions — Tigray</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@8.1.0/ol.css" />
+  <link rel="stylesheet" href="../../css/style.css?v=20261012a" />
+  <link rel="stylesheet" href="trends.css?v=20261222a" />
+</head>
+<body class="trends-page" data-tsird-page="trends">
+  <header><div class="site-header-row"><h1>🌦️ TSIRD Rainfall Trends — Tigray</h1><nav class="site-nav" aria-label="Primary navigation"><a href="../">Drought conditions</a><a href="../priority/">Priority planning</a><a href="../../">Atlas</a><a href="#tsird-review" data-review>Public review &amp; feedback</a></nav></div></header>
+
+  <p id="load-state" class="load-state" role="status">Loading retained rainfall evidence…</p>
+
+  <main id="workspace" hidden>
+    <aside class="review-banner" aria-label="Public review"><strong>Public review · Experimental</strong> Help check these rainfall estimates, methods and interpretations against local observations. Scientific review is ongoing. <a href="#tsird-review" data-review>Provide feedback</a></aside>
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-top">
+        <div>
+          <h2 id="page-title">Rainfall Trends &amp; Historical Conditions</h2>
+          <p class="meta" id="meta"></p>
+        </div>
+        <p class="badge-experimental"><strong>Public review – Experimental</strong><span>Scientific approval pending</span></p>
+      </div>
+      <p class="headline" id="headline"></p>
+      <div class="cards" id="cards"></div>
+      <p class="denominators" id="denominators"></p>
+      <div class="answers" id="answers"></div>
+    </section>
+
+    <section class="panel map-panel" aria-labelledby="map-title">
+      <div class="panel-bar">
+        <div class="tabs" id="map-views" role="group" aria-label="Map view">
+          <button type="button" data-view="anomaly" aria-pressed="true">Latest season vs normal</button>
+          <button type="button" data-view="trend" aria-pressed="false">Long-term trend</button>
+          <button type="button" data-view="confidence" aria-pressed="false">Trend confidence</button>
+          <button type="button" data-view="recurrence" aria-pressed="false">Drought recurrence</button>
+        </div>
+        <div class="segmented" id="levels" role="group" aria-label="Geography">
+          <button type="button" data-level="Woreda" aria-pressed="true">Woreda</button>
+          <button type="button" data-level="Tabia" aria-pressed="false">Tabia</button>
+          <button type="button" data-level="Native" aria-pressed="false">~5 km grid</button>
+        </div>
+      </div>
+      <div class="map-grid">
+        <div class="map-stage" id="map-stage">
+          <div id="map" tabindex="0" aria-label="Rainfall map. Use the search box or the comparison table for keyboard selection."></div>
+          <form class="map-search" id="search" role="search">
+            <input id="search-input" list="search-options" placeholder="Search Woreda or Tabia…" aria-label="Search Woreda or Tabia" autocomplete="off" />
+            <datalist id="search-options"></datalist>
+          </form>
+          <div class="map-options">
+            <button type="button" id="reset" title="Zoom to the full study area">Full extent</button>
+            <label><input type="checkbox" id="boundaries" checked /> Boundaries</label>
+            <label><input type="checkbox" id="labels" checked /> Names</label>
+            <label><input type="checkbox" id="basemap" checked /> Basemap</label>
+          </div>
+          <div class="map-tip" id="map-tip" hidden></div>
+          <div class="legend" id="legend" aria-live="polite"></div>
+        </div>
+        <aside class="profile" id="profile" aria-live="polite" aria-label="Selected locality"></aside>
+      </div>
+      <p class="view-note" id="view-note"></p>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="chart-title">
+      <div class="panel-bar">
+        <div>
+          <h3 id="chart-title"></h3>
+          <p class="meta" id="chart-subtitle"></p>
+        </div>
+        <div class="chart-actions">
+          <button type="button" id="chart-reset">Reset zoom</button>
+          <button type="button" id="chart-png">Save PNG</button>
+          <button type="button" id="chart-csv">Save CSV</button>
+        </div>
+      </div>
+      <div class="tabs" id="chart-views" role="group" aria-label="Chart view">
+        <button type="button" data-chart="history" aria-pressed="true">Rainfall</button>
+        <button type="button" data-chart="anomaly" aria-pressed="false">Anomaly (mm)</button>
+        <button type="button" data-chart="percent" aria-pressed="false">Anomaly (%)</button>
+        <button type="button" data-chart="ranking" aria-pressed="false">Ranking</button>
+        <button type="button" data-chart="monthly" aria-pressed="false">Monthly</button>
+        <button type="button" data-chart="sensitivity" aria-pressed="false">End-year sensitivity</button>
+      </div>
+      <div class="chart-options">
+        <label data-for="history"><input type="checkbox" id="show-sen" checked /> Sen’s slope (descriptive)</label>
+        <label data-for="history"><input type="checkbox" id="show-average" /> 5-year average</label>
+        <label data-for="history"><input type="checkbox" id="show-range" checked /> Typical range (P20–P80)</label>
+        <label data-for="monthly">Season <select id="month-year"></select></label>
+        <label data-for="compare" class="compare">Compare with <input id="compare" list="compare-options" placeholder="Locality or study area…" autocomplete="off" /><button type="button" id="compare-clear" hidden>Clear</button></label>
+        <div id="bar-key" aria-label="Bar colours show percent departure from normal"></div>
+        <datalist id="compare-options"></datalist>
+      </div>
+      <div id="chart" role="img" aria-label="Interactive rainfall chart"></div>
+      <p class="chart-note" id="chart-note"></p>
+      <details class="inline-details"><summary>Show chart values as a table</summary><div class="scroll"><table id="chart-table"></table></div></details>
+    </section>
+
+    <section class="panel" aria-labelledby="table-title">
+      <div class="panel-bar">
+        <h3 id="table-title">Compare localities</h3>
+        <div class="table-filters">
+          <input type="search" id="filter-text" placeholder="Filter by name or ID" aria-label="Filter by name or ID" />
+          <select id="filter-evidence" aria-label="Filter by trend evidence">
+            <option value="">All trend evidence</option>
+            <option>Drying</option><option>Wetting</option><option>No clear trend detected</option><option>Insufficient evidence</option>
+          </select>
+          <label><input type="checkbox" id="filter-low" /> Record low only</label>
+          <button type="button" id="table-csv">Save table CSV</button>
+        </div>
+      </div>
+      <p class="meta" id="table-count" role="status"></p>
+      <div class="scroll tall"><table id="results"><thead></thead><tbody></tbody></table></div>
+      <button type="button" id="table-more" hidden>Show more</button>
+    </section>
+
+    <section class="panel technical" aria-label="Methods and data quality">
+      <details><summary>Methods and interpretation</summary><div id="methods">
+        <p><strong>Latest season vs normal.</strong> Kiremt is the June–September total. “Normal” is the 1991–2020 mean. This describes a single season, not a climate trend.</p>
+        <p><strong>Condition words</strong> use the platform’s rainfall percentile classes against 1991–2020: up to 10 exceptionally dry, up to 20 drier than typical, 20–80 typical, above 80 wetter, 90 and above exceptionally wet. Ranks use every retained season; tied seasons share a rank.</p>
+        <p><strong>Long-term trend.</strong> The slope is Sen’s median pairwise slope in mm per decade. Mann–Kendall p values are adjusted with Benjamini–Yekutieli across the whole geography, independent of any filter. A trend is called supported only when q ≤ 0.05. A positive or negative slope without that support is descriptive only.</p>
+        <p><strong>Uncertainty.</strong> The nominal 95% interval belongs to the slope and assumes independent seasons. It is not a band around the fitted line, so none is drawn. Where a lag-one screen finds residual dependence, or the canonical identity needs review, inference is withheld.</p>
+        <p><strong>End-year sensitivity.</strong> The same method is repeated for each end year that has at least 30 seasons. Large shifts mean the slope depends on a few recent seasons and should not be read as a stable climate signal.</p>
+        <p><strong>Dry season</strong> means strictly below the 1991–2020 20th percentile for that locality.</p>
+        <p><strong>Resolution.</strong> CHIRPS cells are about 5 km. Woreda and Tabia values are area-weighted means of those cells. Small Tabias and towns can share the same cells and cannot show finer rainfall differences.</p>
+        <p>References: <a href="https://www.chc.ucsb.edu/data/chirps3">CHIRPS v3</a> · <a href="https://doi.org/10.1080/01621459.1968.10480934">Sen 1968</a> · <a href="https://doi.org/10.2307/1907187">Mann 1945</a> · <a href="https://doi.org/10.1214/aos/1013699998">Benjamini–Yekutieli 2001</a></p>
+      </div></details>
+      <details><summary>Data quality and exclusions</summary><div id="quality"></div><div class="scroll"><table><thead><tr><th>Year</th><th>June</th><th>July</th><th>August</th><th>September</th></tr></thead><tbody id="readiness"></tbody></table></div></details>
+      <details><summary>Sources and publication details</summary><dl id="provenance" class="provenance"></dl></details>
+      <details><summary>Downloads</summary><ul id="downloads"></ul></details>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/ol@8.1.0/dist/ol.js"></script>
+  <script src="vendor/echarts-5.6.0.min.js"></script>
+  <script src="trends-common.js?v=20261222a"></script>
+  <script src="trends-map.js?v=20261222a"></script>
+  <script src="trends-chart.js?v=20261222a"></script>
+  <script src="workspace.js?v=20261222a"></script>
+<script src="/map/js/public-review.js?v=20261223"></script>
+</body>
+</html>

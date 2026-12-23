@@ -15,8 +15,11 @@ from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 import asyncpg
+import public_review
 
 app = FastAPI(title="TSIRD Gazetteer API")
+
+public_review.install(app)
 
 app.add_middleware(
     CORSMiddleware,

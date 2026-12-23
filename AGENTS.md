@@ -1,5 +1,7 @@
 # TSIRD Codex Project Instructions
 
+Apply the [TSIRD public-review standard](docs/TSIRD_PUBLIC_REVIEW.md) to all analytical products.
+
 TSIRD — Tigray Insights Spatial Research & Development Platform (TSIRD Atlas).
 
 Before changing the project, read:

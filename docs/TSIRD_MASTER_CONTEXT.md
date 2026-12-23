@@ -1,5 +1,7 @@
 # TSIRD — Tigray Insights Spatial Research & Development Platform
 
+Follow the [public-review standard](TSIRD_PUBLIC_REVIEW.md). The read-only rainfall API serves an independently mounted, hash-verified snapshot under /map/api/drought/public/trends/.
+
 ## Purpose and source of truth
 
 TSIRD Atlas is the Tigray Insights initiative's Docker-based geospatial web atlas and data engineering platform. It combines an OpenLayers UI, MapServer publication, PostGIS, vector normalization, raster processing, and external WMS sources, with an explicit focus on Tigray and Ethiopian spatial data.

@@ -41,6 +41,12 @@ services:
       TSIRD_PUBLIC_EXPERIMENTAL_OUTLOOK_RUN_ID: synthetic-seasonal-outlook-review-20261018
     volumes:
       - type: bind
+        source: /opt/tigrayinsights/apps/tsird/public-review/evidence-9b4b786efc72
+        target: /data/public-review/evidence-9b4b786efc72
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: /opt/tigrayinsights/apps/tsird/releases/drought
         target: /data/drought/production-releases
         read_only: true

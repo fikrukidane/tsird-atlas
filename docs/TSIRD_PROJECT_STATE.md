@@ -1,5 +1,7 @@
 # TSIRD Project State
 
+Public review candidate for Kiremt 1991–2026 uses evidence 9b4b786efc72. See [publication standard](TSIRD_PUBLIC_REVIEW.md). Scientific approval remains pending.
+
 ## Inspected baseline and release state
 
 Inspected **2026-09-08** against [fikrukidane/tsird-atlas](https://github.com/fikrukidane/tsird-atlas). This records repository state, not a new live operational acceptance test. It supersedes the earlier context snapshot that identified v0.2.2 and planned Phase 3 search.
